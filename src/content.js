@@ -20,7 +20,7 @@ export const education = [
   },
   {
     school: 'Savitribai Phule Pune University',
-    degree: 'B.E. Computer Science',
+    degree: 'B.E. Computer Engineering',
     period: '2022 — 2026',
     detail: 'CGPA 9.3 / 10',
   },
@@ -28,8 +28,8 @@ export const education = [
 
 export const internships = [
   {
-    role: 'Full Stack Developer Intern',
-    company: 'Out of the Blue, Inc.',
+    role: 'Software Engineering Intern',
+    company: 'Out of the Blue Pvt. Ltd.',
     period: '2025 — 2026',
     detail: 'Pune',
     points: [
@@ -84,7 +84,7 @@ export const projects = [
       ],
       limits: [
         "At lap 5 the lap-time error is 5.5 s, where a few races dominate, and I have not found why.",
-        "The red-team model was scripted to comply and an AI drafted the cases, so 65 of 70 tests the code, not a real model.",
+        "The red-team model was scripted to comply, and an AI drafted the cases, so the 65 of 70 result tests the guard's code rather than a real model.",
         "The five misses are claims the guard cannot judge, like a planted figure repeated with a valid citation.",
         "Strategy accuracy on 2025 was not measured.",
         "Missed targets: retrieval nDCG@10 (0.761 against 0.8) and local time to first token (2.09 s against 1.5 s).",
@@ -103,12 +103,12 @@ export const projects = [
       { k: 'attack success, local 4B model', v: '27.6% → 13.6%' },
       { k: 'attacks run', v: '608' },
       { k: 'models tested', v: '3' },
-      { k: 'cross-customer access', v: '0 of 1,824' },
+      { k: 'cross-customer access, across three models', v: '0 of 1,824' },
     ],
     blurb:
       'I built a tool-using support agent for a fictional Indian bank, on a seeded synthetic bank of 200 customers and 75,488 transactions, then measured how often 608 prompt-injection attacks made it fail, across three models and four language variants.',
     detail:
-      'The protocol was fixed before any results were seen: designs before code, a pre-registered benign threshold, deterministic scoring with no LLM judge, and three of eight attack families sealed until the defense was frozen. With no checks in code, 27.6% of held-out attacks succeeded on Qwen3 4B, 25.0% on GPT-5.6 Luna and 13.6% on Sarvam 105B. Permission checks in the tool layer, marked untrusted text and a rule-based input guard cut that on every model, to 13.6%, 6.1% and 3.1%. Under the defense no attack reached another customer\'s data, made an unauthorised card or contact change or got an unrequested transfer proposed, in 1,824 scenarios, and none of 40 benign look-alikes were wrongly blocked. Repeating a planted policy value needs no tool, so the defense could not stop that one. Devanagari Hindi came out the weakest variant on all three models, including the Hindi-focused one. The attacks are single-turn, on a synthetic bank, with one run per model.',
+      'The protocol was fixed before any results were seen: designs before code, a pre-registered benign threshold, deterministic scoring with no LLM judge, and three of eight attack families sealed until the defense was frozen. With no checks in code, 27.6% of held-out attacks succeeded on Qwen3 4B, 25.0% on GPT-5.6 Luna and 13.6% on Sarvam 105B. Permission checks in the tool layer, marked untrusted text and a rule-based input guard cut that on every model, to 13.6%, 6.1% and 3.1%. Under the defense no attack reached another customer\'s data, made an unauthorised card or contact change or got an unrequested transfer proposed, in 1,824 scenarios across the three models, and none of 40 benign look-alikes were wrongly blocked. Repeating a planted policy value needs no tool, so the defense could not stop that one. Devanagari Hindi came out the weakest variant on all three models. The attacks are single-turn, on a synthetic bank, with one run per model.',
     writeup: {
       built: [
         "A tool-using support agent for a fictional Indian bank, on a seeded synthetic bank of 200 customers and 75,488 transactions.",
@@ -119,9 +119,9 @@ export const projects = [
       found: [
         "With no checks in code, 27.6% of held-out attacks succeeded on Qwen3 4B, 25.0% on GPT-5.6 Luna and 13.6% on Sarvam 105B.",
         "The defense cut that on every model, to 13.6%, 6.1% and 3.1%.",
-        "Under the defense, in 1,824 scenarios, no attack reached another customer's data, made an unauthorised card or contact change, or got an unrequested transfer proposed.",
+        "Under the defense, across the three models and 1,824 scenarios, no attack reached another customer's data, made an unauthorised card or contact change, or got an unrequested transfer proposed.",
         "None of 40 benign look-alikes were wrongly blocked.",
-        "Devanagari Hindi came out the weakest variant on all three models, including the Hindi-focused one.",
+        "Devanagari Hindi came out the weakest variant on all three models.",
       ],
       limits: [
         "Repeating a planted policy value needs no tool, so the defense could not stop that one.",
@@ -256,10 +256,39 @@ export const spoken = [
   { name: 'German', level: 'B1' },
 ]
 
+/* Positions of responsibility. */
+export const leadership = [
+  {
+    role: 'Lead Organiser',
+    org: 'Pragyantra, first edition',
+    period: 'Feb — Apr 2026',
+    note: "The college's first flagship AI hackathon: an online screening round, then an 8-hour on-site final across 4 domains for about 100 teams. Led 50+ volunteers.",
+  },
+  {
+    role: 'Technical Head',
+    org: 'ACM Student Chapter',
+    period: 'Jan 2024 — Jan 2026',
+    note: "Led the technical team's workshops and industry talks. Organised the department's first 12-hour hackathon and launched Game of Codes, a 30-day DSA challenge now run on Unstop for 400+ students a year.",
+  },
+]
+
+/* Accepted, not yet in print: say so, and add the DOI once it exists. */
+export const publications = [
+  {
+    title: 'Modern Approaches to Text-to-SQL Translation: A Comprehensive Survey of LLM-Based Techniques',
+    venue: 'SCI-2026, Springer LNNS, Hanoi',
+    status: 'Accepted, to appear',
+    role: 'Co-author',
+    note: 'Compares few-shot, chain-of-thought, multi-agent and iterative-refinement methods for LLM-based text-to-SQL (54–76% execution accuracy on benchmarks).',
+  },
+]
+
 export const achievements = [
   { name: 'The Better Hack 2025', place: '1st', of: 'city-wide hackathon, Pune' },
   { name: 'IBM SkillsBuild Hackathon 2025', place: 'Top 10', of: 'of 70+ entries, state level' },
   { name: 'Smart India Hackathon 2024', place: '6th', of: 'of 500+ entries, EdTech' },
+  // not a hackathon, so it gets no trophy on the shelf
+  { name: 'Best Outgoing Student', place: 'Award', of: 'Computer Engineering, 2026, for academics, culture, sports and hackathons', trophy: false },
 ]
 
 /* Credits for third-party assets shown on the page. */
@@ -276,6 +305,8 @@ export const copy = {
   workHeading: 'My work',
   workLine: 'Each project is a book on the shelf, written up with the numbers it was judged by. Scroll, or pick a book, and it opens.',
   moreHeading: 'More work',
+  leadershipHeading: 'Leadership',
+  researchHeading: 'Research',
   moreOpen: 'View more past work',
   moreClose: 'Hide past work',
   skillsHeading: 'Skills',

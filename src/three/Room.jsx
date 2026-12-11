@@ -1336,9 +1336,10 @@ function Trophies({ anchors }) {
     ]
     const wood = new THREE.MeshStandardMaterial({ color: '#2b1a10', roughness: 0.5 })
     const order = [1, 0, 2] // tallest in the middle
-    return achievements.map((ach, i) => {
+    const cups = achievements.filter((ach) => ach.trophy !== false)
+    return cups.map((ach, i) => {
       const slot = order.indexOf(i)
-      const t = (slot + 1) / (achievements.length + 1)
+      const t = (slot + 1) / (cups.length + 1)
       const p = new THREE.Vector3().lerpVectors(a, b, t)
       const scale = [1.25, 1.05, 0.95][i] || 1
       const plate = new THREE.MeshStandardMaterial({ map: toTexture(drawTrophyPlate(ach), { flip: true }), metalness: 0.6, roughness: 0.35 })

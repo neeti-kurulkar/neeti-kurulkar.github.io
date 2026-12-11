@@ -65,7 +65,8 @@ details[open] > summary::before { transform: rotate(45deg); }
 .writeup ul { display: grid; gap: 8px; }
 .writeup section:last-child li::before { background: var(--muted); }
 
-.a-archive summary { font-family: var(--serif); font-size: 1.375rem; font-weight: 500; }
+.a-archive-h { font-family: var(--serif); font-size: 1.375rem; font-weight: 500; }
+.a-archive-list h4 { font-family: var(--serif); font-size: 1.125rem; font-weight: 500; margin: 0; }
 .a-archive-list { display: grid; gap: 22px; margin-top: 20px; }
 .a-archive-list li { display: grid; gap: 6px; padding-top: 18px; box-shadow: 0 -2px 0 var(--card-2); } /* taste-skill-ignore: filled separator between past projects */
 .a-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }

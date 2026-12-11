@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { person, projects, archive, skills, spoken, education, internships, achievements, copy } from './content'
+import { person, projects, archive, skills, spoken, education, internships, achievements, leadership, publications, copy } from './content'
 import { get, set, useStore } from './store'
 import { hasWebGL } from './webgl'
 import { useReveal } from './useReveal'
@@ -338,6 +338,22 @@ function Achievements() {
             </li>
           ))}
         </ul>
+        <h2 id="lead-h" className="h2 ach-sub" data-reveal>{copy.leadershipHeading}</h2>
+        {leadership.map((l) => (
+          <article key={l.org} className="label" data-reveal aria-labelledby="lead-h">
+            <h3 className="label-title">{l.role}</h3>
+            <p className="meta">{l.org} · {l.period}</p>
+            <p>{l.note}</p>
+          </article>
+        ))}
+        <h2 id="research-h" className="h2 ach-sub" data-reveal>{copy.researchHeading}</h2>
+        {publications.map((pub) => (
+          <article key={pub.title} className="label" data-reveal aria-labelledby="research-h">
+            <p className="meta">{pub.status} · {pub.venue}</p>
+            <h3 className="label-title">{pub.title}</h3>
+            <p>{pub.role}. {pub.note}</p>
+          </article>
+        ))}
       </div>
     </section>
   )

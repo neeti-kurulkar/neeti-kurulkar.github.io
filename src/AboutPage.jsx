@@ -1,12 +1,14 @@
-import { person, projects, archive, skills, spoken, education, internships, achievements, credits } from './content'
+import { person, projects, archive, skills, spoken, education, internships, achievements, leadership, publications, credits } from './content'
 import Writeup from './Writeup'
 
 const sections = [
   ['education', 'Education'],
   ['experience', 'Experience'],
   ['projects', 'My work'],
+  ['research', 'Research'],
   ['skills', 'Skills'],
   ['achievements', 'Achievements'],
+  ['leadership', 'Leadership'],
 ]
 
 /* Everything on one page, read like a resume: a pinned column with the name,
@@ -85,16 +87,19 @@ export default function AboutPage() {
               </article>
             ))}
           </div>
-          <details className="a-card a-archive">
-            <summary>More work <span className="a-sub">{archive.length}</span></summary>
+          <div className="a-card a-archive">
+            <h3 className="a-archive-h">More work <span className="a-sub">· {archive.length} projects</span></h3>
             <ul className="a-archive-list">
               {archive.map((a) => (
                 <li key={a.name}>
                   <div className="a-row-head">
-                    <h3>{a.name}</h3>
+                    <h4>{a.name}</h4>
                     <span className="a-when">{a.year}</span>
                   </div>
-                  <p>{a.note}</p>
+                  <details className="a-more">
+                    <summary>What it is</summary>
+                    <p>{a.note}</p>
+                  </details>
                   <p className="a-links">
                     {a.demo && <a href={a.demo} target="_blank" rel="noreferrer">Open</a>}
                     {a.code && <a href={a.code} target="_blank" rel="noreferrer">Code</a>}
@@ -102,7 +107,18 @@ export default function AboutPage() {
                 </li>
               ))}
             </ul>
-          </details>
+          </div>
+        </section>
+
+        <section id="research" aria-labelledby="h-research">
+          <h2 id="h-research">Research</h2>
+          {publications.map((pub) => (
+            <article key={pub.title} className="a-card">
+              <p className="a-sub">{pub.status} · {pub.venue}</p>
+              <h3>{pub.title}</h3>
+              <p>{pub.role}. {pub.note}</p>
+            </article>
+          ))}
         </section>
 
         <section id="skills" aria-labelledby="h-skills">
@@ -130,6 +146,22 @@ export default function AboutPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section id="leadership" aria-labelledby="h-lead">
+          <h2 id="h-lead">Leadership</h2>
+          <ol className="a-timeline">
+            {leadership.map((l) => (
+              <li key={l.org}>
+                <span className="a-when">{l.period}</span>
+                <div className="a-card">
+                  <h3>{l.role}</h3>
+                  <p className="a-sub">{l.org}</p>
+                  <p>{l.note}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
 
         <footer className="a-foot">

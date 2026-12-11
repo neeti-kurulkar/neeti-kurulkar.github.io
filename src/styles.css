@@ -229,6 +229,9 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 .achievements { position: relative; min-height: 130svh; padding: 36vh var(--m) 26vh; }
 .ach-col { width: var(--col); max-width: 100%; display: grid; gap: 22px; align-content: start; min-width: 0; }
 .ach-list { list-style: none; margin: 0; display: grid; gap: 16px; }
+.ach-sub { margin-top: 26px; }
+.achievements .ach-col { width: min(var(--col), 560px); }
+.achievements .label-title { font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem); }
 .ach-list li { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 14px; align-items: baseline; }
 .ach-list li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ach-place { font-family: var(--serif); font-size: var(--step-lead); color: var(--accent); white-space: nowrap; }
