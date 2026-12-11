@@ -3,12 +3,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAnchors } from './anchors'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF, useTexture, Environment, Lightformer } from '@react-three/drei'
-import { projects, archive, skills, spoken, education, internships, achievements } from '../content'
+import { person, projects, archive, skills, spoken, education, internships, achievements } from '../content'
 import { get, set, useStore } from '../store'
 import { STOPS } from './stops'
 import {
   drawLeftScreen, drawRightScreen, drawLaptopScreen, drawSpine, drawBookSpine, drawBookCover,
-  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawBadge, drawTrophyPlate, toTexture, clothColours,
+  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawBadge, drawLanyard, drawTrophyPlate, toTexture, clothColours,
 } from './textures'
 
 /* Exposure: the lightmaps were scaled x1.36 before saving (ROOM_root extras
@@ -778,38 +778,113 @@ function Certificates({ special }) {
   return null
 }
 
-/* Lanyard badges on the hooks, one per internship. The card hangs short of
-   the hook below it. */
+/* Lanyard IDs on the top two hooks, one per internship. A woven strap loops
+   over the hook down to a metal clasp; the laminated card hangs upright from
+   it. Different strap lengths and a slight outward angle put the two cards
+   side by side. */
+const CARD = { w: 0.054, h: 0.086, r: 0.0032, t: 0.0008 }
+
+function useCardGeometry() {
+  return useMemo(() => {
+    const { w, h, r } = CARD
+    const s = new THREE.Shape()
+    const x0 = -w / 2
+    const y0 = -h
+    s.moveTo(x0 + r, y0)
+    s.lineTo(x0 + w - r, y0)
+    s.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r)
+    s.lineTo(x0 + w, y0 + h - r)
+    s.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h)
+    s.lineTo(x0 + r, y0 + h)
+    s.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r)
+    s.lineTo(x0, y0 + r)
+    s.quadraticCurveTo(x0, y0, x0 + r, y0)
+    const geo = new THREE.ExtrudeGeometry(s, { depth: CARD.t, bevelEnabled: false, curveSegments: 6 })
+    // map the face so it reads correctly from the room side (-z)
+    const pos = geo.attributes.position
+    const uv = geo.attributes.uv
+    for (let k = 0; k < pos.count; k++) uv.setXY(k, 1 - (pos.getX(k) - x0) / w, (pos.getY(k) - y0) / h)
+    uv.needsUpdate = true
+    return geo
+  }, [])
+}
+
+function Strap({ from, to, mat }) {
+  const dx = to[0] - from[0]
+  const dy = to[1] - from[1]
+  const len = Math.hypot(dx, dy)
+  const ang = Math.atan2(dx, -dy)
+  return (
+    <mesh position={[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, from[2]]} rotation={[0, 0, ang]} material={mat}>
+      <boxGeometry args={[0.013, len, 0.0012]} />
+    </mesh>
+  )
+}
+
 function Badges({ anchors }) {
   const fonts = useFontsReady()
-  const refs = useRef([])
+  const geo = useCardGeometry()
+  const swings = useRef([])
+  const cards = useRef([])
+  const layout = [
+    { hook: 'HOOK_1_anchor', drop: 0.3, lean: 0.13, z: -0.016 },
+    { hook: 'HOOK_2_anchor', drop: 0.115, lean: -0.3, z: -0.022 },
+  ]
   const items = useMemo(() => {
     if (!fonts) return []
-    return internships.slice(0, 4).map((job, i) => ({
-      job,
-      a: anchors[`HOOK_${i * 2 + 1}_anchor`] || anchors[`HOOK_${i + 1}_anchor`],
-      mat: new THREE.MeshStandardMaterial({ map: toTexture(drawBadge(job, i), { flip: true }), roughness: 0.45 }),
-    })).filter((x) => x.a)
+    return internships.slice(0, 2).map((job, i) => {
+      const strapTex = toTexture(drawLanyard(job, i), { flip: true, aniso: 8 })
+      strapTex.wrapT = THREE.RepeatWrapping
+      strapTex.repeat.set(1, 0.6)
+      return {
+        job,
+        a: anchors[layout[i].hook],
+        ...layout[i],
+        face: new THREE.MeshPhysicalMaterial({ map: toTexture(drawBadge(job, i, person.name), { flip: true, aniso: 8 }), roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12 }),
+        edge: new THREE.MeshStandardMaterial({ color: '#f4f2ed', roughness: 0.5 }),
+        strap: new THREE.MeshStandardMaterial({ map: strapTex, roughness: 0.85 }),
+      }
+    }).filter((x) => x.a)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fonts, anchors])
+  const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: 1, roughness: 0.28 }), [])
   useFrame((st) => {
-    refs.current.forEach((g, i) => {
-      if (g) g.rotation.z = Math.sin(st.clock.elapsedTime * 0.9 + i * 1.7) * 0.02
+    const t = st.clock.elapsedTime
+    swings.current.forEach((g, i) => {
+      if (!g) return
+      const lean = items[i]?.lean || 0
+      g.rotation.z = lean + Math.sin(t * 0.8 + i * 2.1) * 0.012
+      if (cards.current[i]) cards.current[i].rotation.z = -g.rotation.z + Math.sin(t * 1.3 + i) * 0.02
     })
   })
-  const strap = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a3a5a', roughness: 0.8 }), [])
-  return items.map((it, i) => (
-    <group key={i} ref={(g) => (refs.current[i] = g)} position={[it.a.x, it.a.y, it.a.z - 0.016]}>
-      <mesh position={[-0.012, -0.03, 0]} rotation={[0, 0, 0.38]} material={strap}>
-        <boxGeometry args={[0.01, 0.066, 0.002]} />
-      </mesh>
-      <mesh position={[0.012, -0.03, 0]} rotation={[0, 0, -0.38]} material={strap}>
-        <boxGeometry args={[0.01, 0.066, 0.002]} />
-      </mesh>
-      <mesh position={[0, -0.112, 0]} rotation={[0, Math.PI, 0]} material={it.mat}>
-        <planeGeometry args={[0.064, 0.1]} />
-      </mesh>
-    </group>
-  ))
+  return items.map((it, i) => {
+    const L = it.drop
+    return (
+      <group key={it.job.company} position={[it.a.x, it.a.y, it.a.z + it.z]}>
+        {/* the strap folded over the hook */}
+        <mesh position={[0, 0.002, 0.004]} material={it.strap}>
+          <boxGeometry args={[0.013, 0.006, 0.01]} />
+        </mesh>
+        <group ref={(g) => (swings.current[i] = g)}>
+          <Strap from={[-0.0075, 0, 0]} to={[-0.0012, -L + 0.014, 0]} mat={it.strap} />
+          <Strap from={[0.0075, 0, -0.0016]} to={[0.0012, -L + 0.014, -0.0016]} mat={it.strap} />
+          {/* clasp */}
+          <mesh position={[0, -L + 0.009, -0.001]} material={metal}>
+            <boxGeometry args={[0.009, 0.012, 0.003]} />
+          </mesh>
+          <mesh position={[0, -L + 0.002, -0.001]} rotation={[0, 0, 0]} material={metal}>
+            <torusGeometry args={[0.0042, 0.001, 8, 20]} />
+          </mesh>
+          {/* the card, hanging upright from the clasp */}
+          <group position={[0, -L - 0.001, -0.0012]}>
+            <group ref={(g) => (cards.current[i] = g)}>
+              <mesh geometry={geo} material={[it.face, it.edge]} position={[0, 0, -CARD.t]} />
+            </group>
+          </group>
+        </group>
+      </group>
+    )
+  })
 }
 
 /* Three trophies on the awards shelf: gold, silver, bronze, each on a wooden

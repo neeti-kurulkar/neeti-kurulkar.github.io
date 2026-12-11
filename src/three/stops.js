@@ -11,7 +11,7 @@ export const STOPS = {
   projects: { hfov: 62, shift: -0.12, exp: 2.3, cam: [0.55, 1.36, -0.62], look: [-2.12, 1.22, -0.66] },
   skills: { hfov: 62, shift: 0.12, exp: 1, cam: [0.9, 1.32, -0.25], look: [0.9, 0.98, -1.85] },
   education: { hfov: 58, shift: 0.12, exp: 2.0, cam: [-0.1, 1.5, -0.62], look: [-2.06, 1.48, -0.66] },
-  experience: { hfov: 58, shift: -0.12, exp: 2.1, cam: [1.38, 1.44, -2.0], look: [2.12, 1.42, -1.2] },
+  experience: { hfov: 56, shift: -0.12, exp: 2.2, cam: [1.62, 1.44, -1.76], look: [2.12, 1.42, -1.2] },
   awards: { hfov: 60, shift: 0.1, exp: 1.9, cam: [0.7, 1.98, -0.66], look: [2.12, 2.0, -0.66] },
   window: { hfov: 64, shift: -0.08, exp: 1, cam: [0.15, 1.45, -0.85], look: [0.05, 1.62, -3.0] },
 }

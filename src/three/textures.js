@@ -532,27 +532,129 @@ export function drawCertificate(ed) {
   return c
 }
 
-export function drawBadge(job, i) {
-  const [c, x] = canvas(512, 800)
-  x.fillStyle = '#f1ece0'
-  x.fillRect(0, 0, 512, 800)
-  x.fillStyle = i % 2 ? '#2c3c55' : '#6f2f2a'
-  x.fillRect(0, 0, 512, 210)
-  x.fillStyle = '#0b0d12'
-  x.fillRect(206, 40, 100, 22)
-  x.fillStyle = '#f1ece0'
-  x.font = `800 44px ${DISPLAY}`
-  wrap(x, job.company.replace(/,? (Inc\.|Pvt\. Ltd\.)/, ''), 440).slice(0, 2).forEach((l, j) => x.fillText(l, 36, 130 + j * 52))
-  x.fillStyle = '#1b1610'
-  x.font = `500 44px ${TEXT}`
-  wrap(x, job.role, 440).slice(0, 3).forEach((l, j) => x.fillText(l, 36, 300 + j * 56))
-  x.fillStyle = '#6b5d48'
-  x.font = `400 36px ${TEXT}`
-  x.fillText(job.period, 36, 520)
-  x.fillText(job.detail, 36, 570)
-  // barcode-ish strip
-  x.fillStyle = '#1b1610'
-  for (let k = 0; k < 40; k++) if ((k * 7 + i) % 3) x.fillRect(36 + k * 11, 680, 6, 70)
+/* An employee ID as it would be printed: a company colour band with the
+   punched slot, the name and role, an intern tag, dates and a barcode, on a
+   laminated white card (CR80, portrait). */
+export const badgeColours = ['#22395a', '#5a2a28', '#2f4535', '#3a3150']
+
+function companyName(job) {
+  return job.company.replace(/,? (Inc\.|Pvt\. Ltd\.)$/, '')
+}
+
+export function drawBadge(job, i, person) {
+  const W = 540
+  const H = 860
+  const [c, x] = canvas(W, H)
+  const col = badgeColours[i % badgeColours.length]
+  // card stock
+  x.fillStyle = '#f3f1ec'
+  x.fillRect(0, 0, W, H)
+  for (let k = 0; k < 4000; k++) {
+    x.fillStyle = `rgba(0,0,0,${Math.random() * 0.02})`
+    x.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5)
+  }
+  // colour band
+  x.fillStyle = col
+  x.fillRect(0, 0, W, 250)
+  // punched slot
+  x.fillStyle = '#0d0f12'
+  rr(x, W / 2 - 62, 34, 124, 24, 12)
+  x.fill()
+  // company mark and name
+  x.fillStyle = 'rgba(255,255,255,0.92)'
+  x.beginPath()
+  x.arc(64, 150, 22, 0, Math.PI * 2)
+  x.fill()
+  x.fillStyle = col
+  x.beginPath()
+  x.arc(72, 142, 12, 0, Math.PI * 2)
+  x.fill()
+  x.fillStyle = '#ffffff'
+  const cn = companyName(job)
+  const s = fit(x, cn, W - 140, 40, TEXT, 500)
+  x.font = `500 ${s}px ${TEXT}`
+  x.textBaseline = 'middle'
+  x.fillText(cn, 102, 150)
+  x.textBaseline = 'alphabetic'
+  x.font = `400 20px ${TEXT}`
+  x.fillStyle = 'rgba(255,255,255,0.75)'
+  x.fillText(job.detail, 102, 196)
+  // photo square with initials
+  x.fillStyle = '#dcd8d0'
+  rr(x, 44, 290, 170, 210, 10)
+  x.fill()
+  x.fillStyle = '#a49e93'
+  x.font = `500 64px ${SERIF}`
+  x.textAlign = 'center'
+  x.fillText('NK', 44 + 85, 290 + 128)
+  x.textAlign = 'left'
+  // name, role
+  x.fillStyle = '#16181c'
+  x.font = `500 36px ${TEXT}`
+  wrap(x, person, 270).slice(0, 2).forEach((l, j) => x.fillText(l, 236, 330 + j * 42))
+  x.fillStyle = '#4c4f55'
+  x.font = `400 23px ${TEXT}`
+  wrap(x, job.role, 270).slice(0, 3).forEach((l, j) => x.fillText(l, 236, 430 + j * 30))
+  // intern tag
+  x.fillStyle = col
+  rr(x, 44, 538, 132, 40, 6)
+  x.fill()
+  x.fillStyle = '#ffffff'
+  x.font = `500 21px ${TEXT}`
+  x.fillText('INTERN', 66, 566)
+  x.fillStyle = '#4c4f55'
+  x.font = `400 22px ${TEXT}`
+  x.fillText(job.period, 196, 566)
+  // barcode
+  x.fillStyle = '#16181c'
+  let bx = 44
+  let seed = 7 + i * 13
+  while (bx < W - 150) {
+    seed = (seed * 9301 + 49297) % 233280
+    const w = 2 + (seed % 5)
+    if (seed % 3) x.fillRect(bx, 640, w, 120)
+    bx += w + 2
+  }
+  // foil security patch
+  const g = x.createLinearGradient(W - 120, 640, W - 44, 760)
+  g.addColorStop(0, '#c9d6e8')
+  g.addColorStop(0.35, '#e8d9c9')
+  g.addColorStop(0.65, '#cfe3d6')
+  g.addColorStop(1, '#d9cfe6')
+  x.fillStyle = g
+  rr(x, W - 120, 640, 76, 120, 8)
+  x.fill()
+  x.fillStyle = '#7d8087'
+  x.font = `400 17px ${TEXT}`
+  x.fillText('If found, please return to reception.', 44, 812)
+  return c
+}
+
+/* A woven lanyard strap with the company name repeated along it. */
+export function drawLanyard(job, i) {
+  const [c, x] = canvas(64, 1024)
+  const col = badgeColours[i % badgeColours.length]
+  x.fillStyle = col
+  x.fillRect(0, 0, 64, 1024)
+  // weave
+  for (let y = 0; y < 1024; y += 3) {
+    x.fillStyle = `rgba(255,255,255,${y % 6 ? 0.035 : 0.07})`
+    x.fillRect(0, y, 64, 1)
+  }
+  x.fillStyle = 'rgba(0,0,0,0.25)'
+  x.fillRect(0, 0, 4, 1024)
+  x.fillRect(60, 0, 4, 1024)
+  x.fillStyle = 'rgba(255,255,255,0.8)'
+  x.font = `500 26px ${TEXT}`
+  const name = companyName(job).toUpperCase()
+  for (let y = 40; y < 1024; y += 300) {
+    x.save()
+    x.translate(32, y)
+    x.rotate(Math.PI / 2)
+    x.textBaseline = 'middle'
+    x.fillText(name, 0, 0)
+    x.restore()
+  }
   return c
 }
 
