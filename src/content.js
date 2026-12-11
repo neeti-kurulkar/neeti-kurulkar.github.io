@@ -226,6 +226,8 @@ export const copy = {
   workHeading: 'Projects',
   workLine: 'Each project is a book on the shelf, written up with the numbers it was judged by. Scroll, or pick a book, and it opens.',
   moreHeading: 'More work',
+  moreOpen: 'View more past work',
+  moreClose: 'Hide past work',
   skillsHeading: 'Skills',
   skillsLine: 'What I build with, on the screens at my desk.',
   educationHeading: 'Education',

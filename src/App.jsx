@@ -172,31 +172,40 @@ function ProjectPanel({ p }) {
   )
 }
 
+/* Past work stays folded away: one button, and the list only opens when
+   asked for, so scrolling moves straight on to skills. */
 function Archive() {
+  const [open, setOpen] = useState(false)
   return (
-    <div className="archive" aria-labelledby="more-h">
+    <div className={`archive ${open ? 'is-open' : ''}`}>
       <div className="frame">
-        <h3 id="more-h" className="h2" data-reveal>{copy.moreHeading}</h3>
-        <ul className="archive-list">
-          {archive.map((a) => (
-            <li key={a.name} data-reveal>
-              <span className="archive-year">{a.year}</span>
-              <div className="archive-main">
-                <h4 className="archive-name">{a.name}</h4>
-                <p>{a.note}</p>
-              </div>
-              <div className="archive-links">
-                {a.demo && <a className="link" href={a.demo} target="_blank" rel="noreferrer">Open</a>}
-                {a.code && <a className="link" href={a.code} target="_blank" rel="noreferrer">Code</a>}
-              </div>
-              {a.shot && (
-                <figure className="archive-shot">
-                  <img src={a.shot.src} alt={a.shot.alt} width="1200" height="750" loading="lazy" />
-                </figure>
-              )}
-            </li>
-          ))}
-        </ul>
+        <button type="button" className="archive-toggle" aria-expanded={open} aria-controls="archive-list" onClick={() => setOpen(!open)}>
+          <span>{open ? copy.moreClose : copy.moreOpen}</span>
+          <span className="archive-count">{archive.length} projects</span>
+        </button>
+        <div id="archive-list" className="archive-body" hidden={!open}>
+          <h3 className="sr-only">{copy.moreHeading}</h3>
+          <ul className="archive-list">
+            {archive.map((a) => (
+              <li key={a.name}>
+                <span className="archive-year">{a.year}</span>
+                <div className="archive-main">
+                  <h4 className="archive-name">{a.name}</h4>
+                  <p>{a.note}</p>
+                </div>
+                <div className="archive-links">
+                  {a.demo && <a className="link" href={a.demo} target="_blank" rel="noreferrer">Open</a>}
+                  {a.code && <a className="link" href={a.code} target="_blank" rel="noreferrer">Code</a>}
+                </div>
+                {a.shot && (
+                  <figure className="archive-shot">
+                    <img src={a.shot.src} alt={a.shot.alt} width="1200" height="750" loading="lazy" />
+                  </figure>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   )

@@ -8,6 +8,8 @@
   --ink: #e8e6e1;
   --muted: #a5abb5;
   --accent: #a7bfe8;
+  --glass-hi: 167, 191, 232; /* the accent, for glass tints */
+  --glass-lo: 24, 34, 52; /* night navy under it */
   --field-2: #18202c;
   --field-2-ink: #e8e6e1;
   --scrim: 5, 7, 10;
@@ -73,33 +75,34 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
   --mx: 50%; --my: 0%;
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer;
-  color: var(--ink); font-weight: 500; font-size: var(--step-small); line-height: 1; letter-spacing: 0.01em; text-decoration: none;
+  color: #eef3fc; font-weight: 500; font-size: var(--step-small); line-height: 1; letter-spacing: 0.01em; text-decoration: none;
   background:
-    radial-gradient(120% 160% at var(--mx) var(--my), rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%), /* taste-skill-ignore: liquid glass, Neeti's request */
-    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.04) 58%, rgba(167, 191, 232, 0.08)); /* taste-skill-ignore: liquid glass, Neeti's request */
-  -webkit-backdrop-filter: blur(16px) saturate(180%) brightness(1.08); /* taste-skill-ignore: liquid glass, Neeti's request */
-  backdrop-filter: blur(16px) saturate(180%) brightness(1.08); /* taste-skill-ignore: liquid glass, Neeti's request */
+    radial-gradient(120% 160% at var(--mx) var(--my), rgba(214, 228, 255, 0.3), rgba(214, 228, 255, 0) 55%), /* taste-skill-ignore: liquid glass, Neeti's request */
+    linear-gradient(180deg, rgba(var(--glass-hi), 0.22), rgba(var(--glass-lo), 0.38) 62%, rgba(var(--glass-hi), 0.16)); /* taste-skill-ignore: liquid glass, Neeti's request */
+  -webkit-backdrop-filter: blur(16px) saturate(170%) brightness(1.05); /* taste-skill-ignore: liquid glass, Neeti's request */
+  backdrop-filter: blur(16px) saturate(170%) brightness(1.05); /* taste-skill-ignore: liquid glass, Neeti's request */
   box-shadow: /* taste-skill-ignore: liquid glass, Neeti's request */
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
-    inset 0 -10px 18px rgba(167, 191, 232, 0.1),
-    0 10px 30px rgba(0, 0, 0, 0.3); /* taste-skill-ignore: liquid glass, Neeti's request */
-  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), background-color 0.35s;
+    inset 0 1px 0 rgba(222, 234, 255, 0.55),
+    inset 0 -1px 0 rgba(var(--glass-hi), 0.22),
+    inset 0 0 0 1px rgba(var(--glass-hi), 0.3),
+    inset 0 -12px 20px rgba(var(--glass-hi), 0.16),
+    0 10px 30px rgba(4, 8, 16, 0.4);
+  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
 .glass::after {
   content: ''; position: absolute; inset: 1px 10% auto; height: 45%; border-radius: 999px; pointer-events: none;
-  background: linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0)); /* taste-skill-ignore: liquid glass highlight */
-  opacity: 0.7;
+  background: linear-gradient(rgba(226, 236, 255, 0.26), rgba(226, 236, 255, 0)); /* taste-skill-ignore: liquid glass, Neeti's request */
+  opacity: 0.75;
 }
 .glass:hover {
   transform: translateY(-1px) scale(1.025);
   box-shadow: /* taste-skill-ignore: liquid glass, Neeti's request */
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-    inset 0 -12px 22px rgba(167, 191, 232, 0.16),
-    0 14px 36px rgba(0, 0, 0, 0.34); /* taste-skill-ignore: liquid glass, Neeti's request */
+    inset 0 1px 0 rgba(230, 240, 255, 0.7),
+    inset 0 -1px 0 rgba(var(--glass-hi), 0.3),
+    inset 0 0 0 1px rgba(var(--glass-hi), 0.45),
+    inset 0 -14px 24px rgba(var(--glass-hi), 0.26),
+    0 14px 36px rgba(4, 8, 16, 0.45),
+    0 0 24px rgba(var(--glass-hi), 0.18);
 }
 .glass:active { transform: scale(0.97); }
 .glass-big { min-height: 52px; padding: 0 28px; font-size: var(--step-body); }
@@ -167,9 +170,20 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 .shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; transition: transform 0.6s var(--ease); }
 .shot:hover img { transform: scale(1.03); }
 
-.archive { position: relative; margin: 0 calc(-1 * var(--m)); background: var(--bg); padding: var(--gap) 0; }
+.archive { position: relative; margin: 0 calc(-1 * var(--m)); padding: 10vh 0 18vh; }
+.archive.is-open { background: var(--bg); padding-top: 72px; }
+.archive-toggle {
+  display: flex; align-items: baseline; gap: 18px; margin-left: auto; width: var(--col);
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: var(--ink);
+  font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: var(--step-lead); letter-spacing: -0.02em;
+}
+.archive-toggle span:first-child { padding-bottom: 6px; background: linear-gradient(var(--accent), var(--accent)) left bottom / 0% 2px no-repeat; transition: background-size 0.4s var(--ease); } /* taste-skill-ignore: animated underline */
+.archive-toggle:hover span:first-child, .archive-toggle[aria-expanded='true'] span:first-child { background-size: 100% 2px; }
+.archive-count { font-family: var(--text); font-weight: 400; text-transform: none; font-size: var(--step-small); color: var(--muted); letter-spacing: 0; }
+.archive.is-open .archive-toggle { margin: 0 0 40px; width: auto; }
+.archive-body { animation: rise 0.5s var(--ease); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .frame { padding: 0 var(--m); }
-.archive .h2 { margin-bottom: 56px; }
 .archive-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .archive-list li { display: grid; grid-template-columns: 1fr 6fr 2fr 3fr; gap: 24px; padding: 28px 0; }
 .archive-list li:nth-child(odd) { background: var(--surface); }
@@ -222,10 +236,11 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 .card {
   position: sticky; top: 96px; margin-left: auto; margin-top: 18vh;
   width: min(400px, 100%); padding: 32px; border-radius: 18px;
-  background: rgba(16, 19, 26, 0.72); color: var(--ink); display: grid; gap: 16px;
+  background: linear-gradient(180deg, rgba(var(--glass-hi), 0.12), rgba(var(--glass-lo), 0.62) 40%, rgba(var(--glass-lo), 0.7)); /* taste-skill-ignore: liquid glass, Neeti's request */
+  color: var(--ink); display: grid; gap: 16px;
   -webkit-backdrop-filter: blur(22px) saturate(160%); /* taste-skill-ignore: liquid glass, Neeti's request */
   backdrop-filter: blur(22px) saturate(160%); /* taste-skill-ignore: liquid glass card, Neeti's request */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.08); /* taste-skill-ignore: glass edge */
+  box-shadow: inset 0 1px 0 rgba(222, 234, 255, 0.3), inset 0 0 0 1px rgba(var(--glass-hi), 0.22), 0 24px 60px rgba(4, 8, 16, 0.45); /* taste-skill-ignore: glass edge */
 }
 .card-title { font-size: var(--step-lead); font-weight: 500; line-height: 1.1; }
 .card-rows { margin: 4px 0 8px; display: grid; gap: 10px; }
@@ -289,6 +304,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
   .projects-intro { padding-top: 48vh; }
   .project { align-items: flex-end; padding-bottom: 6svh; min-height: 110svh; }
   .readings { grid-template-columns: 1fr 1fr; }
+  .archive-toggle { width: 100%; }
   .archive-list li { grid-template-columns: 1fr; gap: 8px; }
   .archive-links { justify-content: start; }
   .archive-shot { grid-column: auto; grid-row: auto; }

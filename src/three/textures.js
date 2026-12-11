@@ -353,48 +353,133 @@ export function drawBookCover(p, i) {
   return c
 }
 
-export function drawProjectPage(p) {
-  const [c, x] = canvas(768, 1100)
+function paper(w, h) {
+  const [c, x] = canvas(w, h)
   x.fillStyle = C.paper
-  x.fillRect(0, 0, 768, 1100)
-  x.fillStyle = '#1a1712'
+  x.fillRect(0, 0, w, h)
+  // faint fibre and a soft shade towards the gutter
+  for (let k = 0; k < 9000; k++) {
+    x.fillStyle = `rgba(90,80,60,${Math.random() * 0.035})`
+    x.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5)
+  }
+  return [c, x]
+}
+
+function gutter(x, w, h, side) {
+  const g = side === 'left' ? x.createLinearGradient(w, 0, w - 90, 0) : x.createLinearGradient(0, 0, 90, 0)
+  g.addColorStop(0, 'rgba(60,50,35,0.22)')
+  g.addColorStop(1, 'rgba(60,50,35,0)')
+  x.fillStyle = g
+  x.fillRect(0, 0, w, h)
+}
+
+const INK = '#1b1a17'
+const SOFT = '#706957'
+const BLUE = '#2f4f86'
+
+/* Right-hand page: the project's title, its readings and what it was built with. */
+export function drawProjectPage(p, i = 0) {
+  const [c, x] = paper(768, 1100)
+  gutter(x, 768, 1100, 'right')
+  const L = 78
+  const R = 690
+  x.fillStyle = SOFT
+  x.font = `500 20px ${TEXT}`
+  x.fillText('NEETI KURULKAR', L, 74)
+  x.textAlign = 'right'
+  x.fillText(p.year, R, 74)
+  x.textAlign = 'left'
+  x.fillStyle = INK
   const t = p.name.toUpperCase()
-  const s = fit(x, t, 640, 44, DISPLAY, 800)
+  const s = fit(x, t.split(' ').sort((m, n) => n.length - m.length)[0], R - L, 46, DISPLAY, 800)
   x.font = `800 ${s}px ${DISPLAY}`
-  const tl = wrap(x, t, 640).slice(0, 3)
-  tl.forEach((l, j) => x.fillText(l, 64, 130 + j * (s + 8)))
-  let y = 130 + tl.length * (s + 8) + 10
-  x.fillStyle = '#6d6556'
-  x.font = `400 26px ${TEXT}`
-  x.fillText(`${p.year} · ${p.tags.join(' · ')}`, 64, y)
-  y += 70
-  p.readings.slice(0, 4).forEach((r, j) => {
-    x.fillStyle = j === 0 ? '#2f4f86' : '#1a1712'
-    const vs = fit(x, r.v, 640, 62, TEXT, 500)
-    x.font = `500 ${vs}px ${TEXT}`
-    x.fillText(r.v, 64, y + 52)
-    x.fillStyle = '#6d6556'
-    x.font = `400 26px ${TEXT}`
-    x.fillText(r.k, 64, y + 92)
-    y += 150
-  })
-  x.fillStyle = '#6d6556'
+  const tl = wrap(x, t, R - L).slice(0, 3)
+  tl.forEach((l, j) => x.fillText(l, L, 170 + j * (s + 10)))
+  let y = 170 + tl.length * (s + 10) + 4
+  x.fillStyle = SOFT
   x.font = `400 24px ${TEXT}`
-  wrap(x, 'Built with ' + p.stack.join(', '), 640).slice(0, 2).forEach((l, j) => x.fillText(l, 64, 1010 + j * 32))
+  x.fillText(p.tags.join('  ·  '), L, y)
+  y += 52
+  p.readings.slice(0, 4).forEach((r, j) => {
+    x.fillStyle = 'rgba(27,26,23,0.18)'
+    x.fillRect(L, y, R - L, 2)
+    x.fillStyle = j === 0 ? BLUE : INK
+    const vs = fit(x, r.v, R - L, 58, TEXT, 500)
+    x.font = `500 ${vs}px ${TEXT}`
+    x.fillText(r.v, L, y + 70)
+    x.fillStyle = SOFT
+    x.font = `400 23px ${TEXT}`
+    x.fillText(r.k, L, y + 106)
+    y += 138
+  })
+  x.fillStyle = 'rgba(27,26,23,0.18)'
+  x.fillRect(L, y, R - L, 2)
+  x.fillStyle = SOFT
+  x.font = `400 22px ${TEXT}`
+  wrap(x, 'Built with ' + p.stack.join(', ') + '.', R - L).slice(0, 2).forEach((l, j) => x.fillText(l, L, y + 44 + j * 30))
+  x.textAlign = 'center'
+  x.font = `400 20px ${TEXT}`
+  x.fillText(String(2 * i + 3), 384, 1052)
+  return c
+}
+
+/* Left-hand page: the project in one paragraph, under a drop cap. */
+export function drawLeftPage(p, i = 0) {
+  const [c, x] = paper(768, 1100)
+  gutter(x, 768, 1100, 'left')
+  const L = 78
+  const R = 690
+  x.fillStyle = SOFT
+  x.font = `500 20px ${TEXT}`
+  x.fillText(`NO. ${String(i + 1).padStart(2, '0')}`, L, 74)
+  x.textAlign = 'right'
+  x.fillText(p.tags[0].toUpperCase(), R, 74)
+  x.textAlign = 'left'
+  const text = p.blurb
+  const first = text[0]
+  x.fillStyle = BLUE
+  x.font = `800 150px ${DISPLAY}`
+  x.fillText(first, L - 6, 300)
+  const capW = x.measureText(first).width + 18
+  x.fillStyle = INK
+  x.font = `400 31px ${TEXT}`
+  const words = text.slice(1).split(/\s+/)
+  let line = ''
+  let y = 202
+  let n = 0
+  const width = (k) => (k < 3 ? R - L - capW : R - L)
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w
+    if (x.measureText(test).width > width(n) && line) {
+      x.fillText(line, n < 3 ? L + capW : L, y)
+      line = w
+      y += 47
+      n += 1
+      if (y > 960) break
+    } else line = test
+  }
+  if (y <= 960) x.fillText(line, n < 3 ? L + capW : L, y)
+  x.fillStyle = SOFT
+  x.textAlign = 'center'
+  x.font = `400 20px ${TEXT}`
+  x.fillText(String(2 * i + 2), 384, 1052)
   return c
 }
 
 export function drawEndpaper(p, i) {
+  // the inside of the cover: plain laid paper, a shade darker than the pages
   const [c, x] = canvas(768, 1100)
-  x.fillStyle = '#e2dccb'
+  x.fillStyle = '#ddd6c4'
   x.fillRect(0, 0, 768, 1100)
-  x.globalAlpha = 0.18
+  for (let k = 0; k < 6000; k++) {
+    x.fillStyle = `rgba(90,80,60,${Math.random() * 0.04})`
+    x.fillRect(Math.random() * 768, Math.random() * 1100, 1.5, 1.5)
+  }
   x.fillStyle = clothColours[i % clothColours.length]
-  for (let yy = 0; yy < 1100; yy += 44) for (let xx = (yy / 44) % 2 ? 22 : 0; xx < 768; xx += 44) x.fillRect(xx, yy, 14, 14)
+  x.globalAlpha = 0.9
+  x.fillRect(0, 0, 768, 22)
+  x.fillRect(0, 1078, 768, 22)
   x.globalAlpha = 1
-  x.fillStyle = '#3c372e'
-  x.font = `400 28px ${TEXT}`
-  wrap(x, p.blurb, 600).slice(0, 12).forEach((l, j) => x.fillText(l, 84, 220 + j * 40))
   return c
 }
 

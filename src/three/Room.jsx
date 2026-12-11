@@ -8,7 +8,7 @@ import { get, set, useStore } from '../store'
 import { STOPS } from './stops'
 import {
   drawLeftScreen, drawRightScreen, drawLaptopScreen, drawSpine, drawBookSpine, drawBookCover,
-  drawProjectPage, drawEndpaper, drawCertificate, drawBadge, drawTrophyPlate, toTexture, clothColours,
+  drawProjectPage, drawEndpaper, drawLeftPage, drawCertificate, drawBadge, drawTrophyPlate, toTexture, clothColours,
 } from './textures'
 
 /* Exposure: the lightmaps were scaled x1.36 before saving (ROOM_root extras
@@ -342,109 +342,163 @@ function Screens({ special }) {
    bookcase (SHELF_2). The active project's book slides out, turns to face the
    camera and opens to the project's page. */
 const BOOK = { d: 0.21, h: 0.3, t: 0.052 }
+const DURATION = 1.9 // seconds from the shelf to fully open
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x))
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+const phase = (p, a, b) => ease(clamp01((p - a) / (b - a)))
 
 function useBookMaterials(fonts) {
   return useMemo(() => {
     if (!fonts) return null
     return projects.map((p, i) => {
-      const cloth = new THREE.MeshStandardMaterial({ color: clothColours[i % clothColours.length], roughness: 0.75 })
-      const spine = new THREE.MeshStandardMaterial({ map: toTexture(drawBookSpine(p, i), { flip: true, aniso: 8 }), roughness: 0.6 })
-      const cover = new THREE.MeshStandardMaterial({ map: toTexture(drawBookCover(p, i), { flip: true }), roughness: 0.65 })
-      const end = new THREE.MeshStandardMaterial({ map: toTexture(drawEndpaper(p, i), { flip: true }), roughness: 0.9 })
-      const page = new THREE.MeshStandardMaterial({ map: toTexture(drawProjectPage(p), { flip: true }), roughness: 0.9 })
-      const edge = new THREE.MeshStandardMaterial({ color: '#e7e0cf', roughness: 0.95 })
-      return { cloth, spine, cover, end, page, edge }
+      const cloth = new THREE.MeshStandardMaterial({ color: clothColours[i % clothColours.length], roughness: 0.78 })
+      const spine = new THREE.MeshStandardMaterial({ map: toTexture(drawBookSpine(p, i), { flip: true, aniso: 8 }), roughness: 0.62 })
+      const cover = new THREE.MeshStandardMaterial({ map: toTexture(drawBookCover(p, i), { flip: true }), roughness: 0.66 })
+      const end = new THREE.MeshStandardMaterial({ map: toTexture(drawEndpaper(p, i), { flip: true }), roughness: 0.92 })
+      const left = new THREE.MeshStandardMaterial({ map: toTexture(drawLeftPage(p, i), { flip: true }), roughness: 0.92 })
+      const page = new THREE.MeshStandardMaterial({ map: toTexture(drawProjectPage(p, i), { flip: true }), roughness: 0.92 })
+      const edge = new THREE.MeshStandardMaterial({ color: '#e9e3d4', roughness: 0.95 })
+      return { cloth, spine, cover, end, left, page, edge }
     })
   }, [fonts])
 }
 
+/* A book is pulled by its top edge, slides off the shelf, rises on an arc
+   while turning to face the reader, then the cover opens with two leaves
+   following it. Closing is the same path backwards. */
 function ProjectBooks({ anchors }) {
   const fonts = useFontsReady()
   const mats = useBookMaterials(fonts)
   const active = useStore((st) => st.project)
   const [hover, setHover] = useState(-1)
   const groups = useRef([])
-  const pivots = useRef([])
-  const { camera } = useThree()
+  const covers = useRef([])
+  const leaves = useRef([])
+  const prog = useRef(projects.map(() => 0))
+  const hov = useRef(projects.map(() => 0))
+  const lamp = useRef()
+  const lampTarget = useMemo(() => new THREE.Object3D(), [])
   const a = anchors.SHELF_2_start
   const b = anchors.SHELF_2_end
   const home = useMemo(() => {
     if (!a || !b) return []
     const dir = new THREE.Vector3().subVectors(b, a).normalize()
     return projects.map((_, i) => {
-      const along = 0.14 + i * (BOOK.t + 0.012)
-      const p = a.clone().addScaledVector(dir, along)
+      const p = a.clone().addScaledVector(dir, 0.14 + i * (BOOK.t + 0.012))
       p.x = -1.962 - BOOK.d / 2
       p.y = a.y + BOOK.h / 2 + 0.001
       return p
     })
   }, [a, b])
-  const tmp = useMemo(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), id: new THREE.Quaternion() }), [])
-  useFrame((_, dt) => {
-    const k = 1 - Math.exp(-dt * 5)
+  const pose = useMemo(() => {
     const cam = new THREE.Vector3(...STOPS.projects.cam)
     const look = new THREE.Vector3(...STOPS.projects.look)
+    const P = cam.clone().lerp(look, 0.4)
+    P.y = 1.28
+    const m = new THREE.Matrix4().lookAt(P, cam, new THREE.Vector3(0, 1, 0))
+    const Q = new THREE.Quaternion().setFromRotationMatrix(m)
+    return { P, Q }
+  }, [])
+  const tmp = useMemo(() => ({
+    pulled: new THREE.Vector3(), ctrl: new THREE.Vector3(), pos: new THREE.Vector3(),
+    tilt: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.2), q: new THREE.Quaternion(), id: new THREE.Quaternion(),
+  }), [])
+
+  useFrame((st, dt) => {
+    const t = st.clock.elapsedTime
+    let lit = 0
     groups.current.forEach((g, i) => {
       if (!g || !home[i]) return
       const on = active === projects[i].id
-      const pv = pivots.current[i]
-      const opened = pv ? -pv.rotation.y : 0
-      // presenting: in front of the bookcase, between the shelf and the camera
-      if (on) {
-        tmp.p.copy(cam).lerp(look, 0.4)
-        tmp.p.y = 1.27
-        // Matrix4.lookAt points local +z away from the camera, so the front
-        // cover (the -z face) faces it and the spine lands on the left
-        tmp.m.lookAt(tmp.p, camera.position, camera.up)
-        tmp.q.setFromRotationMatrix(tmp.m)
-      } else {
-        // close the cover before flying home
-        tmp.p.copy(opened > 0.35 ? g.position : home[i])
-        if (hover === i && opened < 0.05) tmp.p.x += 0.035
-        tmp.q.copy(opened > 0.35 ? g.quaternion : tmp.id)
+      prog.current[i] = clamp01(prog.current[i] + (on ? dt : -dt * 1.25) / DURATION)
+      hov.current[i] += ((hover === i && !on ? 1 : 0) - hov.current[i]) * Math.min(1, dt * 8)
+      const p = prog.current[i]
+      const H = home[i]
+      // 1. pull: the top tips out and the book slides forward
+      const pa = phase(p, 0, 0.24)
+      tmp.pulled.copy(H)
+      tmp.pulled.x += 0.11
+      tmp.pos.copy(H).lerp(tmp.pulled, pa)
+      tmp.pos.x += 0.028 * hov.current[i]
+      tmp.q.copy(tmp.id).slerp(tmp.tilt, pa * (1 - phase(p, 0.24, 0.5)))
+      // 2. rise on an arc and turn to the reader
+      const pb = phase(p, 0.2, 0.72)
+      if (pb > 0) {
+        tmp.ctrl.copy(tmp.pulled).lerp(pose.P, 0.5)
+        tmp.ctrl.y += 0.16
+        const u = pb
+        const v = 1 - u
+        tmp.pos.set(
+          v * v * tmp.pulled.x + 2 * v * u * tmp.ctrl.x + u * u * pose.P.x,
+          v * v * tmp.pulled.y + 2 * v * u * tmp.ctrl.y + u * u * pose.P.y,
+          v * v * tmp.pulled.z + 2 * v * u * tmp.ctrl.z + u * u * pose.P.z,
+        )
+        tmp.q.slerp(pose.Q, pb)
       }
-      g.position.lerp(tmp.p, k)
-      g.quaternion.slerp(tmp.q, k)
-      if (pv) {
-        const arrived = on && g.position.distanceTo(tmp.p) < 0.05
-        const target = arrived ? 2.7 : 0
-        pv.rotation.y += (-target - pv.rotation.y) * Math.min(1, dt * 4)
-      }
+      // a slow breath while it is held open
+      const held = phase(p, 0.85, 1)
+      tmp.pos.y += Math.sin(t * 1.1 + i) * 0.004 * held
+      g.position.copy(tmp.pos)
+      g.quaternion.copy(tmp.q)
+      if (held > 0) g.rotateY(Math.sin(t * 0.7 + i) * 0.03 * held)
+      // 3. open: cover first, two leaves a beat behind it
+      const pc = phase(p, 0.7, 1)
+      if (covers.current[i]) covers.current[i].rotation.y = -2.78 * pc
+      const l = leaves.current[i] || []
+      if (l[0]) l[0].rotation.y = -2.7 * phase(p, 0.76, 1)
+      if (l[1]) l[1].rotation.y = -2.62 * phase(p, 0.82, 1)
+      lit = Math.max(lit, pc)
     })
+    if (lamp.current) lamp.current.intensity = 2.4 * lit
   })
+
   if (!mats || !home.length) return null
   const { d, h, t } = BOOK
-  return projects.map((p, i) => {
-    const m = mats[i]
-    return (
-      <group
-        key={p.id}
-        ref={(g) => { if (g && !groups.current[i]) { g.position.copy(home[i]) } groups.current[i] = g }}
-        onPointerOver={(e) => { e.stopPropagation(); setHover(i); document.body.style.cursor = 'pointer' }}
-        onPointerOut={() => { setHover(-1); document.body.style.cursor = '' }}
-        onClick={(e) => { e.stopPropagation(); set({ project: get().project === p.id ? null : p.id }) }}
-      >
-        {/* pages: their front (-z) face is the project page */}
-        <mesh position={[-0.003, 0, 0]} material={[m.edge, m.edge, m.edge, m.edge, m.edge, m.page]}>
-          <boxGeometry args={[d - 0.008, h - 0.008, t - 0.007]} />
-        </mesh>
-        {/* back cover */}
-        <mesh position={[0, 0, t / 2 - 0.0016]} material={m.cloth}>
-          <boxGeometry args={[d, h, 0.0032]} />
-        </mesh>
-        {/* spine */}
-        <mesh position={[d / 2 - 0.0016, 0, 0]} material={[m.spine, m.cloth, m.cloth, m.cloth, m.cloth, m.cloth]}>
-          <boxGeometry args={[0.0032, h, t]} />
-        </mesh>
-        {/* front cover on a hinge at the spine */}
-        <group ref={(g) => (pivots.current[i] = g)} position={[d / 2, 0, -t / 2 + 0.0016]}>
-          <mesh position={[-d / 2, 0, 0]} material={[m.cloth, m.cloth, m.cloth, m.cloth, m.end, m.cover]}>
-            <boxGeometry args={[d, h, 0.0032]} />
-          </mesh>
-        </group>
-      </group>
-    )
-  })
+  const hingeZ = -t / 2 + 0.0016
+  return (
+    <>
+      <primitive object={lampTarget} position={pose.P.toArray()} />
+      <spotLight ref={lamp} position={[pose.P.x + 0.5, pose.P.y + 0.75, pose.P.z + 0.25]} target={lampTarget} color="#ffe2bd" intensity={0} angle={0.42} penumbra={0.9} distance={2.2} decay={1.4} />
+      {projects.map((p, i) => {
+        const m = mats[i]
+        return (
+          <group
+            key={p.id}
+            ref={(g) => { if (g && !groups.current[i]) g.position.copy(home[i]); groups.current[i] = g }}
+            onPointerOver={(e) => { e.stopPropagation(); setHover(i); document.body.style.cursor = 'pointer' }}
+            onPointerOut={() => { setHover(-1); document.body.style.cursor = '' }}
+            onClick={(e) => { e.stopPropagation(); set({ project: get().project === p.id ? null : p.id }) }}
+          >
+            {/* text block; its front (-z) face is the right-hand page */}
+            <mesh position={[-0.003, 0, 0.002]} material={[m.edge, m.edge, m.edge, m.edge, m.edge, m.page]}>
+              <boxGeometry args={[d - 0.008, h - 0.008, t - 0.011]} />
+            </mesh>
+            <mesh position={[0, 0, t / 2 - 0.0016]} material={m.cloth}>
+              <boxGeometry args={[d, h, 0.0032]} />
+            </mesh>
+            <mesh position={[d / 2 - 0.0016, 0, 0]} material={[m.spine, m.cloth, m.cloth, m.cloth, m.cloth, m.cloth]}>
+              <boxGeometry args={[0.0032, h, t]} />
+            </mesh>
+            {/* two leaves that lift after the cover; the upper one carries the left-hand page */}
+            {[0, 1].map((k) => (
+              <group key={k} ref={(g) => { (leaves.current[i] ||= [])[k] = g }} position={[d / 2 - 0.004, 0, hingeZ + 0.0026 + k * 0.0016]}>
+                <mesh position={[-(d - 0.012) / 2, 0, 0]} material={[m.edge, m.edge, m.edge, m.edge, k === 1 ? m.left : m.edge, m.edge]}>
+                  <boxGeometry args={[d - 0.012, h - 0.01, 0.0008]} />
+                </mesh>
+              </group>
+            ))}
+            {/* front cover on its hinge */}
+            <group ref={(g) => (covers.current[i] = g)} position={[d / 2, 0, hingeZ]}>
+              <mesh position={[-d / 2, 0, 0]} material={[m.cloth, m.cloth, m.cloth, m.cloth, m.end, m.cover]}>
+                <boxGeometry args={[d, h, 0.0032]} />
+              </mesh>
+            </group>
+          </group>
+        )
+      })}
+    </>
+  )
 }
 
 /* The other two empty shelves: "more work" titles on the top shelf, plain
