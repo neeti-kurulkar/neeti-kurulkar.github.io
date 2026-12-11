@@ -127,6 +127,25 @@ function srgb(t, repeat = false) {
   return t
 }
 
+function chairMaterial(part) {
+  if (/metal/.test(part)) return new THREE.MeshStandardMaterial({ color: '#8d9198', metalness: 0.9, roughness: 0.32 })
+  if (/mesh/.test(part)) return new THREE.MeshStandardMaterial({ color: '#3d4149', roughness: 0.82, metalness: 0.05 })
+  return new THREE.MeshStandardMaterial({ color: '#2c2f35', roughness: 0.55, metalness: 0.1 })
+}
+
+/* How far into the desk view the page is, from the scroll position: 0 away
+   from it, 1 from early in the approach until the camera starts to leave. */
+function deskWeight() {
+  const sk = document.querySelector('.skills')
+  const ed = document.querySelector('.education')
+  if (!sk) return 0
+  const vh = window.innerHeight
+  const ramp = (top) => THREE.MathUtils.clamp((0 - (top - 0.95 * vh)) / (0.9 * vh), 0, 1)
+  const arrive = ramp(sk.getBoundingClientRect().top)
+  const leave = ed ? ramp(ed.getBoundingClientRect().top) : 0
+  return THREE.MathUtils.clamp(Math.min(arrive, 1 - leave) * 2.2, 0, 1)
+}
+
 export default function Room() {
   const { scene } = useGLTF('/room/room.glb')
   const city = useGLTF('/room/city.glb')
@@ -168,6 +187,11 @@ export default function Room() {
     lmOn.anisotropy = lmOff.anisotropy = Math.min(8, max)
     const s = special.current
     scene.traverse((o) => {
+      // the chair is a group of three parts (frame, metal, fabric) that rolls as one
+      if (o.name === 'CHAIR') {
+        s.chair = o
+        o.userData.home ||= { p: o.position.clone(), r: o.rotation.y }
+      }
       if (!o.isMesh) return
       o.frustumCulled = true
       const name = o.name
@@ -201,9 +225,10 @@ export default function Room() {
         o.material = new THREE.MeshStandardMaterial({ color: '#8a7246', metalness: 0.85, roughness: 0.42 })
         return
       }
-      if (name === 'CHAIR') {
-        s.chair = o
-        o.userData.home ||= { p: o.position.clone(), r: o.rotation.y }
+      // the chair moves, so its bake would be wrong: light its parts live instead
+      if (o.parent?.name === 'CHAIR' || name === 'CHAIR') {
+        o.material = chairMaterial(old.name)
+        return
       }
       if (!o.geometry.attributes.uv1) return
       const defines = {}
@@ -250,15 +275,16 @@ export default function Room() {
     if (s.bulb) s.bulb.color.setRGB(1, 0.78, 0.5).multiplyScalar(0.15 + 5.85 * u.value)
     // the chair rolls aside while the camera is at the desk
     if (s.chair) {
-      const desk = new THREE.Vector3(...STOPS.skills.cam)
-      const near = THREE.MathUtils.clamp(1.4 - state.camera.position.distanceTo(desk) / 0.9, 0, 1)
+      // follows the same scroll window the camera uses for the desk, and is
+      // fully out of the shot well before the camera settles there
+      const near = deskWeight()
       const h = s.chair.userData.home
-      const k = Math.min(1, dt * 3)
-      const tx = h.p.x + 0.72 * near
-      const tz = h.p.z + 0.42 * near
+      const k = Math.min(1, dt * 2.6)
+      const tx = h.p.x - 1.1 * near
+      const tz = h.p.z + 0.08 * near
       s.chair.position.x += (tx - s.chair.position.x) * k
       s.chair.position.z += (tz - s.chair.position.z) * k
-      s.chair.rotation.y += (h.r + 0.55 * near - s.chair.rotation.y) * k
+      s.chair.rotation.y += (h.r + 0.6 * near - s.chair.rotation.y) * k
     }
     if (s.flame) {
       const t = state.clock.elapsedTime
@@ -330,20 +356,24 @@ function useFontsReady() {
 function Screens({ special }) {
   const skill = useStore((st) => st.skill)
   const fonts = useFontsReady()
+  const painted = useRef({})
   useEffect(() => {
     if (!fonts) return
     const state = skill >= 0 ? { kind: 'skills', index: skill, skills, spoken } : null
-    const s = special.current
     const pairs = [['SCREEN_left', drawLeftScreen(state)], ['SCREEN_right', drawRightScreen(state)], ['SCREEN_laptop', drawLaptopScreen(state)]]
     for (const [name, c] of pairs) {
-      const mesh = s[name]
-      if (!mesh) continue
-      const u = mesh.material.uniforms.uMap
-      const old = u.value
-      u.value = toTexture(c)
-      old?.dispose()
+      painted.current[name]?.dispose()
+      painted.current[name] = toTexture(c)
     }
-  }, [skill, fonts, special])
+  }, [skill, fonts])
+  // re-attach every frame: the room may rebuild its materials (hot reload, context restore)
+  useFrame(() => {
+    const s = special.current
+    for (const name in painted.current) {
+      const u = s[name]?.material.uniforms?.uMap
+      if (u && u.value !== painted.current[name]) u.value = painted.current[name]
+    }
+  })
   return null
 }
 
@@ -775,13 +805,14 @@ function ShelfDressing({ anchors }) {
 
 function Certificates({ special }) {
   const fonts = useFontsReady()
-  useEffect(() => {
-    if (!fonts) return
-    education.slice(0, 2).forEach((ed, i) => {
+  const art = useMemo(() => (fonts ? education.slice(0, 2).map((ed) => toTexture(drawCertificate(ed))) : []), [fonts])
+  useEffect(() => () => art.forEach((t) => t.dispose()), [art])
+  useFrame(() => {
+    art.forEach((t, i) => {
       const u = special.current[`FRAME_edu_${i + 1}_art`]
-      if (u) u.value = toTexture(drawCertificate(ed))
+      if (u && u.value !== t) u.value = t
     })
-  }, [fonts, special])
+  })
   return null
 }
 

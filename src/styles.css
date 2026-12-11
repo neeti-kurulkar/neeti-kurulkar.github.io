@@ -170,7 +170,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 /* ------------------------------------------------------------ projects */
 .projects { position: relative; padding: 0 var(--m); }
 .projects-intro { min-height: 80svh; display: grid; gap: 18px; align-content: center; padding-top: 10vh; }
-.project { min-height: 100svh; display: flex; align-items: center; }
+.project { min-height: 100svh; display: flex; align-items: center; padding-block: 14svh; }
 
 .archive { position: relative; min-height: 100svh; display: flex; align-items: center; }
 .archive-toggle {
