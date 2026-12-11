@@ -346,18 +346,20 @@ function Achievements() {
 function Contact() {
   return (
     <section className="contact" id="contact" data-stop="window" aria-labelledby="contact-h">
-      <div className="card label" data-reveal>
-        <h2 id="contact-h" className="label-title">{copy.contactHeading}</h2>
-        <p>{copy.contactLine}</p>
-        <dl className="card-rows">
-          <div><dt>Email</dt><dd><a href={`mailto:${person.email}`}>{person.email}</a></dd></div>
-          <div><dt>GitHub</dt><dd><a href={person.github} target="_blank" rel="noreferrer">neeti-kurulkar</a></dd></div>
-          <div><dt>LinkedIn</dt><dd><a href={person.linkedin} target="_blank" rel="noreferrer">neeti-kurulkar</a></dd></div>
-          <div><dt>Studying</dt><dd>{person.where}</dd></div>
-        </dl>
-        <div className="links">
-          <a className="btn btn-big" href={mail}>Work with me</a>
-          <a className="link" href="/about/">Everything on one page</a>
+      <div className="contact-col">
+        <h2 id="contact-h" className="h2" data-reveal>{copy.contactHeading}</h2>
+        <p className="meta" data-reveal>{copy.contactLine}</p>
+        <div className="label" data-reveal>
+          <dl className="card-rows">
+            <div><dt>Email</dt><dd><a href={`mailto:${person.email}`}>{person.email}</a></dd></div>
+            <div><dt>GitHub</dt><dd><a href={person.github} target="_blank" rel="noreferrer">neeti-kurulkar</a></dd></div>
+            <div><dt>LinkedIn</dt><dd><a href={person.linkedin} target="_blank" rel="noreferrer">neeti-kurulkar</a></dd></div>
+            <div><dt>Studying</dt><dd>{person.where}</dd></div>
+          </dl>
+          <div className="links">
+            <a className="btn" href={mail}>Work with me</a>
+            <a className="link" href="/about/">Everything on one page</a>
+          </div>
         </div>
       </div>
     </section>

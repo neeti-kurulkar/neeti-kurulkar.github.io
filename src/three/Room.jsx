@@ -551,6 +551,15 @@ export default function Room() {
         o.visible = false
         return
       }
+      // the pillows' bake is split into many small islands with dark seams, which
+      // reads as blotches on the bed and a mosaic up close: light them live
+      if (/^BED_pillow_\d$/.test(name)) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: (old.color ? old.color.clone() : new THREE.Color('#d8d2c6')).multiply(new THREE.Color(1, 0.9, 0.76)).multiplyScalar(0.4), map: old.map || null,
+          normalMap: old.normalMap || null, roughness: 0.92, metalness: 0, envMapIntensity: 0.12,
+        })
+        return
+      }
       // the exported mouse is a box; DeskMouse draws a proper one in its place
       if (name === 'MOUSE') {
         o.visible = false

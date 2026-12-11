@@ -283,6 +283,6 @@ export const copy = {
   educationHeading: 'Education',
   experienceHeading: 'Experience',
   awardsHeading: 'Achievements',
-  contactHeading: 'Say hello',
+  contactHeading: 'Contact',
   contactLine: 'Email is the quickest way to reach me.',
 }

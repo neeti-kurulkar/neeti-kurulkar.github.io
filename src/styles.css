@@ -211,7 +211,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 /* ------------------------------------------------------------ the quieter sections
    Skills, education, experience and achievements carry smaller type than
    the work: a smaller heading that always fits its card, smaller titles. */
-.projects-intro .h2, .skills .h2, .education .h2, .experience .h2, .achievements .h2 {
+.projects-intro .h2, .contact .h2, .skills .h2, .education .h2, .experience .h2, .achievements .h2 {
   font-size: clamp(1.375rem, 0.95rem + 1.5vw, 2.125rem); overflow-wrap: anywhere;
 }
 .skills .label-title, .education .label-title, .experience .label-title { font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem); }
@@ -236,11 +236,15 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 
 /* ------------------------------------------------------------ contact */
 .contact { position: relative; min-height: 140svh; padding: 0 var(--m); }
-.card { position: sticky; top: 96px; margin-left: auto; margin-top: 18vh; width: min(420px, 100%); gap: 14px; }
-.card-rows { margin: 4px 0 6px; display: grid; gap: 10px; }
+.contact-col { position: sticky; top: 96px; margin-left: auto; margin-top: 18vh; width: var(--col); max-width: 100%; display: grid; gap: 12px; align-content: start; }
+.contact-col > .meta { margin-bottom: 6px; color: var(--ink); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 18px rgba(0, 0, 0, 0.85); }
+.contact .label { font-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1.0625rem); gap: 18px; }
+.card-rows { margin: 0; display: grid; gap: 10px; }
 .card-rows div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; }
 .card-rows dt { color: var(--muted); font-size: var(--step-small); padding-top: 2px; }
 .card-rows dd { margin: 0; overflow-wrap: anywhere; }
+.card-rows a { text-decoration: none; border-bottom: 1px solid rgba(221, 219, 213, 0.3); transition: border-color 0.2s, color 0.2s; }
+.card-rows a:hover { color: var(--accent); border-color: var(--accent); }
 
 /* ------------------------------------------------------------ write-up */
 .dialog {
@@ -289,7 +293,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
   .summary-link { bottom: 84px; }
   .experience, .education { padding-top: 50vh; }
   .achievements { padding-top: 56vh; }
-  .card { margin-top: 50svh; }
+  .contact-col { margin-top: 50svh; }
   .card-rows div { grid-template-columns: 1fr; gap: 2px; }
 }
 
