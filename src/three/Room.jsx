@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAnchors } from './anchors'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF, useTexture, Environment, Lightformer } from '@react-three/drei'
 import { person, projects, archive, skills, spoken, education, internships, achievements } from '../content'
@@ -8,7 +9,7 @@ import { get, set, useStore } from '../store'
 import { STOPS } from './stops'
 import {
   drawLeftScreen, drawRightScreen, drawLaptopScreen, drawSpine, drawBookSpine, drawBookCover,
-  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawStickyNote, drawBadge, drawLanyard, drawTrophyPlate, toTexture, clothColours,
+  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawStickyNote, drawKeyLegends, KEYBOARD_KEYS, KEYBOARD_SIZE, drawBadge, drawLanyard, drawTrophyPlate, toTexture, clothColours,
 } from './textures'
 
 /* Exposure: the lightmaps were scaled x1.36 before saving (ROOM_root extras
@@ -139,7 +140,7 @@ void main() {
      distance, plus the moon) where the bent ray lands, so it holds a tiny
      flipped piece of the skyline, with a soft dark rim;
    - a few drops sliding down slowly, leaving a thin wet trail;
-   - rain falling outside, thin streaks lit by the city behind them.
+   (Rain falling outside is RainOutside, on layers behind the glass.)
    Coordinates are metres along the glass (x - z wraps the side panes). */
 const glassFrag = /* glsl */ `
 uniform sampler2D uCity;
@@ -209,19 +210,6 @@ vec3 slidingDrops(vec2 uv, float t) {
   return vec3(0.0);
 }
 
-// rain falling outside: thin slanted streaks moving down fast
-float fallingRain(vec2 uv, float t) {
-  vec2 q = vec2((uv.x + uv.y * 0.06) * 90.0, uv.y * 2.2 + t * 9.0);
-  vec2 id = floor(q);
-  vec2 f = fract(q);
-  float h = hash(id);
-  if (h > 0.05) return 0.0;
-  float cx = 0.2 + 0.6 * hash(id + 5.1);
-  float head = hash(id + 9.3) * 0.5;
-  float along = smoothstep(head, head + 0.08, f.y) * (1.0 - smoothstep(head + 0.3, head + 0.42, f.y));
-  return along * (1.0 - smoothstep(0.0, 0.06, abs(f.x - cx)));
-}
-
 void main() {
   vec2 uv = vec2(vW.x - vW.z, vW.y);
   vec3 dir = normalize(vW - cameraPosition);
@@ -235,16 +223,9 @@ void main() {
   vec3 lens = cityAlong(bent) * (1.0 - 0.45 * rim);
   vec3 n = normalize(vec3(drop.xy, 0.6));
   lens += vec3(1.0, 0.76, 0.5) * pow(max(dot(n, normalize(vec3(-0.45, 0.75, 0.5))), 0.0), 28.0) * (0.04 + 0.18 * uLamp);
-  // falling rain shows where the city behind is bright enough to light it
-  float fall = fallingRain(uv, uTime);
-  vec3 behind = cityAlong(dir);
-  vec3 fallCol = vec3(0.75, 0.8, 0.9) * (0.12 + dot(behind, vec3(0.33)) * 0.9);
-  float aLens = cover * 0.85;
-  float aFall = fall * 0.3 * (1.0 - cover);
-  float alpha = aLens + aFall;
+  float alpha = cover * 0.85;
   if (alpha < 0.003) discard;
-  vec3 col = (lens * aLens + fallCol * aFall) / alpha;
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(lens, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -301,6 +282,136 @@ function srgb(t, repeat = false) {
   return t
 }
 
+/* Rain falling outside: three sheets of fine streaks at different distances
+   behind the glass, so it falls past the window with depth instead of
+   sitting on it. Each streak is lit by the part of the city behind it.
+   Streaks fall at about 7 m/s and are as long as a 1/60 s exposure. */
+const rainVert = /* glsl */ `
+varying vec3 vW;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`
+
+const rainFrag = /* glsl */ `
+uniform sampler2D uCity;
+uniform float uCityK;
+uniform float uTime;
+uniform float uDensity;
+uniform float uAlpha;
+uniform float uSeed;
+varying vec3 vW;
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+vec2 cityUv(vec3 dir) {
+  float t = (-2498.3 - cameraPosition.z) / min(dir.z, -1e-3);
+  vec3 p = cameraPosition + dir * t;
+  return vec2(mix(-0.4, 1.4, (p.x + 4726.4) / 9452.8), mix(1.9, -0.34, (p.y + 2998.72) / 5238.94));
+}
+void main() {
+  vec2 q = vec2((vW.x + vW.y * 0.05) * 70.0, vW.y * 2.2 + uTime * 15.4);
+  vec2 id = floor(q);
+  vec2 f = fract(q);
+  float h = hash(id + uSeed);
+  if (h > uDensity) discard;
+  float cx = 0.2 + 0.6 * hash(id + uSeed + 5.1);
+  float head = hash(id + uSeed + 9.3) * 0.6;
+  float along = smoothstep(head, head + 0.06, f.y) * (1.0 - smoothstep(head + 0.2, head + 0.3, f.y));
+  float a = along * (1.0 - smoothstep(0.0, 0.07, abs(f.x - cx))) * uAlpha;
+  if (a < 0.003) discard;
+  vec3 dir = normalize(vW - cameraPosition);
+  vec3 behind = texture2D(uCity, cityUv(dir)).rgb * uCityK;
+  vec3 col = vec3(0.78, 0.83, 0.92) * (0.16 + dot(behind, vec3(0.333)) * 1.2);
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
+
+const RAIN_SHEETS = [
+  { z: -2.45, density: 0.035, alpha: 0.38, seed: 0 },
+  { z: -3.3, density: 0.05, alpha: 0.3, seed: 31 },
+  { z: -4.8, density: 0.07, alpha: 0.24, seed: 57 },
+]
+
+function RainOutside({ glass }) {
+  const mats = useMemo(() => RAIN_SHEETS.map((r) => new THREE.ShaderMaterial({
+    uniforms: {
+      uCity: glass.uniforms.uCity, uCityK: glass.uniforms.uCityK, uTime: glass.uniforms.uTime,
+      uDensity: { value: r.density }, uAlpha: { value: r.alpha }, uSeed: { value: r.seed },
+    },
+    vertexShader: rainVert,
+    fragmentShader: rainFrag,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })), [glass])
+  return RAIN_SHEETS.map((r, i) => (
+    <mesh key={r.z} position={[0, 1.75, r.z]} material={mats[i]} renderOrder={5}>
+      <planeGeometry args={[12, 6.5]} />
+    </mesh>
+  ))
+}
+
+/* A full-size low-profile keyboard: an aluminium base with a slight wedge,
+   flat dark keycaps in the real layout (short function row, wide modifiers,
+   spacebar, inverted-T arrows, numpad), and printed legends. Keys of one
+   size share an instanced mesh. */
+const KB_AT = [0.66, 0.76, -1.48]
+const KB_U = 0.0194
+
+function DeskKeyboard() {
+  const fonts = useFontsReady()
+  const { W, H } = KEYBOARD_SIZE
+  const parts = useMemo(() => {
+    const groups = new Map()
+    for (const k of KEYBOARD_KEYS) {
+      const id = `${k.w}x${k.h}`
+      if (!groups.has(id)) groups.set(id, { w: k.w, h: k.h, at: [] })
+      groups.get(id).at.push([(k.x + k.w / 2 - W / 2) * KB_U, (k.y + k.h / 2 - H / 2) * KB_U])
+    }
+    return [...groups.values()].map((g) => ({
+      ...g,
+      geo: new RoundedBoxGeometry(g.w * KB_U - 0.0031, 0.0034, g.h * KB_U - 0.0031, 2, 0.0011),
+    }))
+  }, [W, H])
+  const legends = useMemo(() => (fonts ? toTexture(drawKeyLegends(), { flip: true }) : null), [fonts])
+  const base = useMemo(() => new RoundedBoxGeometry(W * KB_U + 0.016, 0.0062, H * KB_U + 0.016, 3, 0.0028), [W, H])
+  const keyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.52, metalness: 0.04 }), [])
+  const refs = useRef([])
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4()
+    parts.forEach((g, i) => {
+      const inst = refs.current[i]
+      if (!inst) return
+      g.at.forEach(([x, z], j) => inst.setMatrixAt(j, m.makeTranslation(x, 0, z)))
+      inst.instanceMatrix.needsUpdate = true
+    })
+  }, [parts])
+  const top = 0.0062 + 0.0009 // keys sit a little proud of the base
+  return (
+    <group position={KB_AT} rotation={[0.032, 0, 0]}>
+      <mesh geometry={base} position={[0, 0.0031, 0]}>
+        <meshStandardMaterial color="#9a9ea6" roughness={0.3} metalness={0.8} />
+      </mesh>
+      <group position={[0, top, 0]}>
+        {parts.map((g, i) => (
+          <instancedMesh key={`${g.w}x${g.h}`} ref={(el) => { refs.current[i] = el }} args={[g.geo, keyMat, g.at.length]} />
+        ))}
+      </group>
+      {legends && (
+        <mesh position={[0, top + 0.00172, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[W * KB_U, H * KB_U]} />
+          <meshStandardMaterial map={legends} transparent roughness={0.6} color="#c9ccd3" polygonOffset polygonOffsetFactor={-2} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+
 /* A mouse to match the keyboard: an egg-shaped shell, fuller at the palm and
    lower at the front, a seam between the buttons and a scroll wheel. Its
    lower half sits below the desk top, out of sight. */
@@ -313,7 +424,7 @@ function DeskMouse() {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
       const back = (z + 1) / 2 // 0 at the front (towards the screens), 1 at the palm
-      p.setXYZ(i, x * 0.029 * (0.86 + 0.2 * back), y * 0.034 * (0.72 + 0.34 * Math.sin(back * Math.PI * 0.85)), z * 0.057)
+      p.setXYZ(i, x * 0.03 * (0.86 + 0.2 * back), y * 0.025 * (0.62 + 0.42 * Math.sin(back * Math.PI * 0.85)), z * 0.058)
     }
     g.computeVertexNormals()
     return g
@@ -324,12 +435,12 @@ function DeskMouse() {
         <meshStandardMaterial color="#26282d" roughness={0.38} metalness={0.15} />
       </mesh>
       {/* the seam between the two buttons */}
-      <mesh position={[0, 0.0245, -0.034]} rotation={[0.42, 0, 0]}>
+      <mesh position={[0, 0.0162, -0.034]} rotation={[0.3, 0, 0]}>
         <boxGeometry args={[0.0009, 0.002, 0.03]} />
         <meshStandardMaterial color="#0d0e10" roughness={0.8} />
       </mesh>
       {/* the scroll wheel */}
-      <mesh position={[0, 0.0262, -0.03]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh position={[0, 0.0152, -0.028]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.0042, 0.0042, 0.0034, 24]} />
         <meshStandardMaterial color="#4a4d53" roughness={0.6} metalness={0.3} />
       </mesh>
@@ -435,11 +546,9 @@ export default function Room() {
         return
       }
       // the chair moves, so its bake would be wrong: light its parts live instead
-      // the keyboard is lit live too, so its aluminium and keycaps read as such
+      // the exported keyboard is a plain grid of keys; DeskKeyboard replaces it
       if (o.parent?.name === 'KEYBOARD' || name === 'KEYBOARD') {
-        o.material = /keycaps/.test(old.name)
-          ? new THREE.MeshStandardMaterial({ color: '#1d1f23', roughness: 0.55, metalness: 0.05 })
-          : new THREE.MeshStandardMaterial({ color: '#8a8e95', roughness: 0.34, metalness: 0.75 })
+        o.visible = false
         return
       }
       // the exported mouse is a box; DeskMouse draws a proper one in its place
@@ -574,6 +683,8 @@ export default function Room() {
       <ShelfDressing anchors={anchors} />
       <Certificates special={special} />
       <DeskMouse />
+      <DeskKeyboard />
+      <RainOutside glass={glass} />
       <Badges anchors={anchors} />
       <Trophies anchors={anchors} />
     </>

@@ -195,9 +195,9 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 .skills-list li button {
   width: 100%; display: flex; justify-content: space-between; align-items: baseline;
   min-height: 50px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
-  color: var(--muted); transition: color 0.2s, transform 0.25s var(--ease);
+  color: var(--ink); transition: color 0.2s, transform 0.25s var(--ease);
 }
-.skills-list li button:hover { color: var(--ink); transform: translateX(6px); }
+.skills-list li button:hover { color: #fff; transform: translateX(6px); }
 .skills-list li button::after { content: '+'; margin-left: 14px; color: var(--muted); transition: transform 0.3s var(--ease); }
 .skills-list li.is-open button::after { transform: rotate(45deg); }
 .skill-name { font-family: var(--serif); font-size: var(--step-lead); font-weight: 500; }

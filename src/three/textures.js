@@ -532,6 +532,72 @@ export function drawCertificate(ed) {
   return c
 }
 
+/* The keyboard layout in key units (1u = one letter key), x to the right,
+   y from the back row towards the typist. */
+function keyboardLayout() {
+  const keys = []
+  const row = (y, h, list, x0 = 0) => {
+    let x = x0
+    for (const [l, w = 1] of list) {
+      if (l !== null) keys.push({ l, x, y, w, h })
+      x += w
+    }
+  }
+  const F = 0.6
+  row(0, F, [['esc', 1.5], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`]), ['', 1.5]])
+  row(0.85, 1, [['`'], ['1'], ['2'], ['3'], ['4'], ['5'], ['6'], ['7'], ['8'], ['9'], ['0'], ['-'], ['='], ['delete', 2]])
+  row(1.85, 1, [['tab', 1.5], ['Q'], ['W'], ['E'], ['R'], ['T'], ['Y'], ['U'], ['I'], ['O'], ['P'], ['['], [']'], ['\\', 1.5]])
+  row(2.85, 1, [['caps', 1.75], ['A'], ['S'], ['D'], ['F'], ['G'], ['H'], ['J'], ['K'], ['L'], [';'], ["'"], ['return', 2.25]])
+  row(3.85, 1, [['shift', 2.25], ['Z'], ['X'], ['C'], ['V'], ['B'], ['N'], ['M'], [','], ['.'], ['/'], ['shift', 2.75]])
+  row(4.85, 1, [['fn'], ['ctrl'], ['opt'], ['cmd', 1.25], ['', 5.5], ['cmd', 1.25], ['opt'], [null, 3]])
+  // inverted T: half-height left/right, up and down stacked
+  keys.push({ l: '\u25C0', x: 12, y: 5.35, w: 1, h: 0.5 })
+  keys.push({ l: '\u25B2', x: 13, y: 4.85, w: 1, h: 0.5 })
+  keys.push({ l: '\u25BC', x: 13, y: 5.35, w: 1, h: 0.5 })
+  keys.push({ l: '\u25B6', x: 14, y: 5.35, w: 1, h: 0.5 })
+  // numpad
+  const n = 15.5
+  row(0, F, [[''], [''], [''], ['']], n)
+  row(0.85, 1, [['clear'], ['='], ['/'], ['*']], n)
+  row(1.85, 1, [['7'], ['8'], ['9'], ['-']], n)
+  row(2.85, 1, [['4'], ['5'], ['6'], ['+']], n)
+  row(3.85, 1, [['1'], ['2'], ['3']], n)
+  keys.push({ l: 'enter', x: n + 3, y: 3.85, w: 1, h: 2 })
+  row(4.85, 1, [['0', 2], ['.']], n)
+  return keys
+}
+
+export const KEYBOARD_KEYS = keyboardLayout()
+export const KEYBOARD_SIZE = { W: 19.5, H: 5.85 }
+
+// legends printed on the keys, on a transparent sheet laid over the keytops
+export function drawKeyLegends() {
+  const px = 110
+  const [c, x] = canvas(Math.round(KEYBOARD_SIZE.W * px), Math.round(KEYBOARD_SIZE.H * px))
+  x.clearRect(0, 0, c.width, c.height)
+  x.fillStyle = '#fff'
+  x.textBaseline = 'middle'
+  for (const k of KEYBOARD_KEYS) {
+    if (!k.l) continue
+    const word = k.l.length > 2 && !/^F\d/.test(k.l)
+    const cx = (k.x + k.w / 2) * px
+    const cy = (k.y + k.h / 2) * px
+    if (word) {
+      // modifiers are labelled small, in the lower corner, as printed
+      x.font = `500 ${px * 0.17}px ${TEXT}`
+      const left = k.x < 7
+      x.textAlign = left ? 'left' : 'right'
+      x.fillText(k.l, left ? k.x * px + px * 0.16 : (k.x + k.w) * px - px * 0.16, (k.y + k.h) * px - px * 0.24)
+    } else {
+      x.textAlign = 'center'
+      const small = k.h < 1 || /^F\d/.test(k.l)
+      x.font = `500 ${px * (small ? 0.2 : 0.3)}px ${TEXT}`
+      x.fillText(k.l, cx, cy)
+    }
+  }
+  return c
+}
+
 /* The sticky note on the left monitor, in ballpoint. The canvas is white
    where the paper is: the room's own lighting gives it its yellow. */
 export function drawStickyNote() {
