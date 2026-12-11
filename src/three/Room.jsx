@@ -397,7 +397,7 @@ function ProjectBooks({ anchors }) {
   const pose = useMemo(() => {
     const cam = new THREE.Vector3(...STOPS.projects.cam)
     const look = new THREE.Vector3(...STOPS.projects.look)
-    const P = cam.clone().lerp(look, 0.4)
+    const P = cam.clone().lerp(look, 0.34)
     P.y = 1.28
     const m = new THREE.Matrix4().lookAt(P, cam, new THREE.Vector3(0, 1, 0))
     const Q = new THREE.Quaternion().setFromRotationMatrix(m)
@@ -573,7 +573,7 @@ function ArchiveBook({ anchors }) {
   const pose = useMemo(() => {
     const cam = new THREE.Vector3(...STOPS.projects.cam)
     const look = new THREE.Vector3(...STOPS.projects.look)
-    const P = cam.clone().lerp(look, 0.4)
+    const P = cam.clone().lerp(look, 0.34)
     P.y = 1.28
     const m = new THREE.Matrix4().lookAt(P, cam, new THREE.Vector3(0, 1, 0))
     return { P, Q: new THREE.Quaternion().setFromRotationMatrix(m) }

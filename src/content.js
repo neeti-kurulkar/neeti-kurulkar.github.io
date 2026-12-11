@@ -67,6 +67,29 @@ export const projects = [
       'A two-person F1 strategy system. My half is the Pit Wall Replay: it replays real 2022–2025 dry races lap by lap and judges each pit call using only what was known at that lap.',
     detail:
       'My teammate built a physics-based simulated 2026 World; I built the real-race side end to end. A FastF1 data pipeline, a Monte Carlo what-if simulator (500 runs per decision) that grades each call as good, a mistake, unlucky, lucky or too close to call, a dashboard in React and Three.js, FIA-regulation retrieval with citations checked in code, and a local agent behind a five-tool MCP server. Every read takes a cut, and 74 leak tests scramble everything after it and check the answer does not change. On the 2022–2024 build races the simulator\'s lap-time error is 0.66 s at lap 10 and 0.71 s at lap 15, but 5.5 s at lap 5, where a few races dominate and I have not found why. A guard requires every number the agent says to come from the simulator or a cited passage. It blocked 65 of 70 red-team cases, but the model was scripted to comply and an AI drafted the cases, so that tests the code, not a real model. The five misses are claims the guard cannot judge, like a planted figure repeated with a valid citation. On the 2025 holdout, frozen first, race eligibility matched my expectations for 24 of 24 races; strategy accuracy on 2025 was not measured. Of the 19 gate targets, 17 were met. Retrieval nDCG@10 (0.761 against 0.8) and local time to first token (2.09 s against 1.5 s) were missed.',
+    writeup: {
+      built: [
+        "The real-race half of a two-person F1 system. My teammate built a physics-based simulated 2026 World.",
+        "A FastF1 data pipeline and a Monte Carlo what-if simulator: 500 runs per decision, grading each pit call as good, a mistake, unlucky, lucky or too close to call.",
+        "A dashboard in React and Three.js.",
+        "FIA-regulation retrieval with citations checked in code, and a local agent behind a five-tool MCP server.",
+        "Leak tests: every read takes a cut, and 74 tests scramble everything after it and check the answer does not change.",
+        "A guard that requires every number the agent says to come from the simulator or a cited passage.",
+      ],
+      found: [
+        "Lap-time error on the 2022–2024 build races: 0.66 s at lap 10 and 0.71 s at lap 15.",
+        "The guard blocked 65 of 70 red-team cases.",
+        "On the 2025 holdout, frozen first, race eligibility matched my expectations for 24 of 24 races.",
+        "17 of the 19 gate targets were met.",
+      ],
+      limits: [
+        "At lap 5 the lap-time error is 5.5 s, where a few races dominate, and I have not found why.",
+        "The red-team model was scripted to comply and an AI drafted the cases, so 65 of 70 tests the code, not a real model.",
+        "The five misses are claims the guard cannot judge, like a planted figure repeated with a valid citation.",
+        "Strategy accuracy on 2025 was not measured.",
+        "Missed targets: retrieval nDCG@10 (0.761 against 0.8) and local time to first token (2.09 s against 1.5 s).",
+      ],
+    },
     stack: ['Python', 'FastF1', 'FastAPI', 'MCP', 'React', 'Three.js'],
     code: 'https://github.com/Parth-rait/parc-ferme',
   },
@@ -85,6 +108,25 @@ export const projects = [
       'I built a tool-using support agent for a fictional Indian bank, on a seeded synthetic bank of 200 customers and 75,488 transactions, then measured how often 608 prompt-injection attacks made it fail, across three models and four language variants.',
     detail:
       'The protocol was fixed before any results were seen: designs before code, a pre-registered benign threshold, deterministic scoring with no LLM judge, and three of eight attack families sealed until the defense was frozen. With no checks in code, 27.6% of held-out attacks succeeded on Qwen3 4B, 25.0% on GPT-5.6 Luna and 13.6% on Sarvam 105B. Permission checks in the tool layer, marked untrusted text and a rule-based input guard cut that on every model, to 13.6%, 6.1% and 3.1%. Under the defense no attack reached another customer\'s data, made an unauthorised card or contact change or got an unrequested transfer proposed, in 1,824 scenarios, and none of 40 benign look-alikes were wrongly blocked. Repeating a planted policy value needs no tool, so the defense could not stop that one. Devanagari Hindi came out the weakest variant on all three models, including the Hindi-focused one. The attacks are single-turn, on a synthetic bank, with one run per model.',
+    writeup: {
+      built: [
+        "A tool-using support agent for a fictional Indian bank, on a seeded synthetic bank of 200 customers and 75,488 transactions.",
+        "The protocol was fixed before any results were seen: designs before code, a pre-registered benign threshold, deterministic scoring with no LLM judge.",
+        "Three of eight attack families stayed sealed until the defense was frozen.",
+        "The defense: permission checks in the tool layer, marked untrusted text and a rule-based input guard.",
+      ],
+      found: [
+        "With no checks in code, 27.6% of held-out attacks succeeded on Qwen3 4B, 25.0% on GPT-5.6 Luna and 13.6% on Sarvam 105B.",
+        "The defense cut that on every model, to 13.6%, 6.1% and 3.1%.",
+        "Under the defense, in 1,824 scenarios, no attack reached another customer's data, made an unauthorised card or contact change, or got an unrequested transfer proposed.",
+        "None of 40 benign look-alikes were wrongly blocked.",
+        "Devanagari Hindi came out the weakest variant on all three models, including the Hindi-focused one.",
+      ],
+      limits: [
+        "Repeating a planted policy value needs no tool, so the defense could not stop that one.",
+        "The attacks are single-turn, on a synthetic bank, with one run per model.",
+      ],
+    },
     stack: ['Python', 'Ollama', 'SQLite', 'BM25', 'Next.js'],
     demo: { label: 'Open the dashboard', href: 'https://neeti-kurulkar.github.io/bot-injection-eval/' },
     shot: { src: '/work/injection.webp', alt: 'The study\'s dashboard: attack success for each model with and without the defense.' },
@@ -105,6 +147,25 @@ export const projects = [
       'A three-person course project that trains a neural emulator of the SOLWEIG physics model, so street-level heat stress (Tmrt, mean radiant temperature) can be mapped without re-running the physics. The aim is comparing tree-planting plans; that test is not done yet.',
     detail:
       'I built the data side and the model design: the SOLWEIG label pipeline, a dataset builder with leak-free area and day splits and tree-shade checks, a per-pixel LightGBM baseline with masked metrics, and the physics-guided U-Net itself (a shadow input, FiLM weather conditioning and a physics-prior residual), with its HPC training jobs. A published baseline needed its own data, so a teammate benchmarked the team\'s final model on Freiburg. On unseen areas and heatwave days it reached 0.89 °C mean error over three seeds, against 4.08 °C for the retrained Schrodi et al. (NeurIPS 2023) baseline and 2.22 °C for LightGBM. Both of ours get SOLWEIG\'s shadow map and the baseline does not; without it the error rose to 3.46 °C (one seed). With the same inputs as the baseline, the FiLM version scored 2.54 °C. On 24 Delhi tiles the model reached 0.59 °C, one seed. The labels are simulations, not measurements.', // taste-skill-ignore: content text
+    writeup: {
+      built: [
+        "The SOLWEIG label pipeline and a dataset builder with leak-free area and day splits and tree-shade checks.",
+        "A per-pixel LightGBM baseline with masked metrics.",
+        "The physics-guided U-Net: a shadow input, FiLM weather conditioning and a physics-prior residual, with its HPC training jobs.",
+        "A published baseline needed its own data, so a teammate benchmarked the team's final model on Freiburg.",
+      ],
+      found: [
+        "On unseen areas and heatwave days: 0.89 °C mean error over three seeds.",
+        "Against 4.08 °C for the retrained Schrodi et al. (NeurIPS 2023) baseline and 2.22 °C for LightGBM.",
+        "With the same inputs as the baseline, the FiLM version scored 2.54 °C.",
+        "On 24 Delhi tiles the model reached 0.59 °C, one seed.",
+      ],
+      limits: [
+        "Both of our models get SOLWEIG's shadow map and the baseline does not; without it the error rose to 3.46 °C (one seed).",
+        "The labels are simulations, not measurements.",
+        "The aim is comparing tree-planting plans, and that test is not done yet.",
+      ],
+    },
     stack: ['PyTorch', 'LightGBM', 'SOLWEIG', 'rasterio', 'Slurm'],
     code: 'https://github.com/pragszz/physiheat',
   },
@@ -123,6 +184,21 @@ export const projects = [
       'A DistilBERT fine-tuned on Financial PhraseBank that labels this week of real headlines for a ticker, with a local LLM writing up what the news says. It was my Python course capstone.',
     detail:
       'Training took 160 s on about 4,800 labelled sentences. On 484 it had not seen it scored 82%, against 66% for a larger untrained LLM and about 85% for a single human labeller. Then I checked whether any of it was worth anything. On 111 ticker-days for four big tech stocks, the sentiment called the direction 58.6% of the time against 54.9% for always guessing the common outcome (p = 0.10), so there is no evidence it predicts the stock. The tool reports the mood, prints its own limits, and refuses to say whether to invest. A quarter of fetched headlines were not about the company. Fine-tuning bought real accuracy and nothing useful downstream, and finding that out honestly was the project.',
+    writeup: {
+      built: [
+        "DistilBERT fine-tuned on Financial PhraseBank: about 4,800 labelled sentences, 160 s of training.",
+        "A tool that labels this week's real headlines for a ticker, with a local LLM writing up what the news says.",
+        "It reports the mood, prints its own limits, and refuses to say whether to invest.",
+      ],
+      found: [
+        "82% on 484 sentences it had not seen, against 66% for a larger untrained LLM and about 85% for a single human labeller.",
+        "On 111 ticker-days for four big tech stocks, the sentiment called the direction 58.6% of the time, against 54.9% for always guessing the common outcome (p = 0.10).",
+      ],
+      limits: [
+        "So there is no evidence it predicts the stock: fine-tuning bought real accuracy and nothing useful downstream.",
+        "A quarter of fetched headlines were not about the company.",
+      ],
+    },
     stack: ['PyTorch', 'DistilBERT', 'Ollama', 'pandas'],
     demo: { label: 'Watch the walkthrough', href: 'https://youtu.be/2MEHOc2EDn0' },
     shot: { src: '/work/sentiment.webp', alt: 'A frame from the walkthrough video of the sentiment reader.' },
@@ -223,6 +299,7 @@ export const credits = [
    pass the pinned statement. Rewrite freely. */
 export const copy = {
   hero: 'MSc AI at Plaksha University. I measure how AI systems fail, then build the part that stops them.',
+  summaryLine: 'Short on time?',
   workHeading: 'Projects',
   workLine: 'Each project is a book on the shelf, written up with the numbers it was judged by. Scroll, or pick a book, and it opens.',
   moreHeading: 'More work',

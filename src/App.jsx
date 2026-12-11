@@ -3,6 +3,7 @@ import { person, projects, archive, skills, spoken, education, internships, achi
 import { get, set, useStore } from './store'
 import { hasWebGL } from './webgl'
 import { useReveal } from './useReveal'
+import Writeup from './Writeup'
 
 const Stage = lazy(() => import('./three/Stage'))
 
@@ -37,21 +38,25 @@ export default function App() {
         <Achievements />
         <Contact />
         <Hero loop />
+        <div className="loop-tail" aria-hidden="true" />
       </main>
       <ProjectDialog />
     </>
   )
 }
 
-/* The tour loops: the page ends on a copy of the opening scene, and reaching
-   it puts the visitor back at the top, where the same scene is waiting. */
+/* The tour loops. The page ends on a copy of the opening scene, where the
+   visitor can stop (and scroll back up to the contact card). Scrolling on
+   past it moves them to the same spot at the top, so the tour starts again
+   without a visible jump. */
 function useLoop() {
   useEffect(() => {
     const onScroll = () => {
       const loop = document.querySelector('.hero-loop')
       if (!loop) return
       const top = loop.getBoundingClientRect().top + window.scrollY
-      if (window.scrollY >= top - 1) window.scrollTo({ top: window.scrollY - top, behavior: 'instant' })
+      const past = window.scrollY - top
+      if (past > window.innerHeight * 0.06) window.scrollTo({ top: past, behavior: 'instant' })
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -101,6 +106,10 @@ function Hero({ loop = false }) {
       <a className="scroll-cue" href="#projects" tabIndex={loop ? -1 : undefined}>
         <span>Scroll into the room</span>
         <i aria-hidden="true" />
+      </a>
+      <a className="summary-link" href="/about/" tabIndex={loop ? -1 : undefined}>
+        <span>{copy.summaryLine}</span>
+        <span className="summary-go">Read the one-page summary</span>
       </a>
     </section>
   )
@@ -226,12 +235,12 @@ function turn(d) {
   set({ archive: Math.min(archive.length - 1, Math.max(0, s + d)) })
 }
 
-/* Skills: the list stays pinned while the section scrolls, and the scroll
-   position picks the group shown on the monitors. Hover or click overrides it
-   until the next scroll. */
+/* Skills: a list of groups. A group opens only when clicked. While the
+   section is on screen the monitors show the open group, or the first one. */
 function Skills() {
-  const active = useStore((s) => s.skill)
+  const [open, setOpen] = useState(-1)
   const ref = useRef(null)
+  const inView = useRef(false)
   const groups = useMemo(() => [
     ...skills.map((g) => ({ name: g.group, items: g.items.split(' · ') })),
     { name: 'Spoken', items: spoken.map((l) => `${l.name} (${l.level})`) },
@@ -239,17 +248,18 @@ function Skills() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const onScroll = () => {
-      const r = el.getBoundingClientRect()
-      const vh = window.innerHeight
-      if (r.bottom < vh * 0.3 || r.top > vh * 0.7) { set({ skill: -1 }); return }
-      const p = Math.min(0.999, Math.max(0, (vh * 0.5 - r.top) / Math.max(1, r.height - vh * 0.6)))
-      set({ skill: Math.floor(p * groups.length) })
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [groups.length])
+    const io = new IntersectionObserver(([e]) => {
+      inView.current = e.isIntersecting
+      set({ skill: e.isIntersecting ? Math.max(0, open) : -1 })
+    }, { rootMargin: '-30% 0px -30% 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [open])
+  const toggle = (i) => {
+    const next = open === i ? -1 : i
+    setOpen(next)
+    if (inView.current) set({ skill: Math.max(0, next === -1 ? i : next) })
+  }
   return (
     <section className="skills" id="skills" data-stop="skills" ref={ref} aria-labelledby="skills-h">
       <div className="skills-list label">
@@ -257,12 +267,12 @@ function Skills() {
         <p className="meta" data-reveal>{copy.skillsLine}</p>
         <ul>
           {groups.map((g, i) => (
-            <li key={g.name} className={active === i ? 'is-active' : ''}>
-              <button type="button" onMouseEnter={() => set({ skill: i })} onFocus={() => set({ skill: i })} onClick={() => set({ skill: i })} aria-expanded={active === i}>
+            <li key={g.name} className={open === i ? 'is-open' : ''}>
+              <button type="button" onClick={() => toggle(i)} aria-expanded={open === i} aria-controls={`skill-${i}`}>
                 <span className="skill-name">{g.name}</span>
                 <span className="skill-count">{g.items.length}</span>
               </button>
-              <p className="skill-items">{g.items.join(', ')}</p>
+              <p className="skill-items" id={`skill-${i}`}>{g.items.join(', ')}</p>
             </li>
           ))}
         </ul>
@@ -398,7 +408,7 @@ function ProjectDialog() {
             ))}
           </dl>
           <p className="dialog-blurb">{p.blurb}</p>
-          <p>{p.detail}</p>
+          <Writeup w={p.writeup} />
           <p className="meta">Built with {p.stack.join(', ')}.</p>
           <div className="links">
             {p.demo && <a className="btn" href={p.demo.href} target="_blank" rel="noreferrer">{p.demo.label}</a>}
