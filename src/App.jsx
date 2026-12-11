@@ -16,7 +16,7 @@ export default function App() {
   useLoop()
   return (
     <>
-      <a className="skip" href="#projects">Skip to the projects</a>
+      <a className="skip" href="#projects">Skip to my work</a>
       {!webgl && (
         <div className="poster" aria-hidden="true">
           <img src="/stills/hero.webp" alt="" width="2400" height="1350" />
@@ -81,7 +81,7 @@ function Nav() {
         <span className="wordmark-sub">{person.where}</span>
       </a>
       <nav aria-label="Sections">
-        <a href="#projects">Projects</a>
+        <a href="#projects">My work</a>
         <a href="#skills">Skills</a>
         <a href="#education">Background</a>
         <a href="#contact">Contact</a>

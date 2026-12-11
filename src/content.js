@@ -300,7 +300,7 @@ export const credits = [
 export const copy = {
   hero: 'MSc AI at Plaksha University. I measure how AI systems fail, then build the part that stops them.',
   summaryLine: 'Short on time?',
-  workHeading: 'Projects',
+  workHeading: 'My work',
   workLine: 'Each project is a book on the shelf, written up with the numbers it was judged by. Scroll, or pick a book, and it opens.',
   moreHeading: 'More work',
   moreOpen: 'View more past work',

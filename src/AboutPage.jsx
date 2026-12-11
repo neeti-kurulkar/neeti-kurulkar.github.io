@@ -4,7 +4,7 @@ import Writeup from './Writeup'
 const sections = [
   ['education', 'Education'],
   ['experience', 'Experience'],
-  ['projects', 'Projects'],
+  ['projects', 'My work'],
   ['skills', 'Skills'],
   ['achievements', 'Achievements'],
 ]
@@ -61,7 +61,7 @@ export default function AboutPage() {
         </section>
 
         <section id="projects" aria-labelledby="h-proj">
-          <h2 id="h-proj">Projects</h2>
+          <h2 id="h-proj">My work</h2>
           <div className="a-projects">
             {projects.map((p) => (
               <article key={p.id} className="a-card a-project">
@@ -86,7 +86,7 @@ export default function AboutPage() {
             ))}
           </div>
           <details className="a-card a-archive">
-            <summary>More projects <span className="a-sub">{archive.length}</span></summary>
+            <summary>More work <span className="a-sub">{archive.length}</span></summary>
             <ul className="a-archive-list">
               {archive.map((a) => (
                 <li key={a.name}>
