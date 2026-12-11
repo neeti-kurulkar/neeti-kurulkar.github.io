@@ -198,7 +198,7 @@ export default function Room() {
       }
       // the hooks are polished brass, lit live so they read against the dark panel
       if (/^HOOK_\d$/.test(name)) {
-        o.material = new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 1, roughness: 0.22 })
+        o.material = new THREE.MeshStandardMaterial({ color: '#8a7246', metalness: 0.85, roughness: 0.42 })
         return
       }
       if (name === 'CHAIR') {
@@ -306,7 +306,7 @@ function RuntimeLights() {
       <pointLight position={[0.9, 1.05, -1.6]} color="#9fb7e8" intensity={0.35} distance={1.8} decay={1.6} />
       <pointLight position={[-1.2, 1.95, -0.7]} color="#ffcf9a" intensity={0.9} distance={2.4} decay={1.6} />
       {/* soft warm fill on the hooks and lanyards by the right bookcase */}
-      <pointLight position={[1.78, 1.82, -1.62]} color="#ffd6a8" intensity={0.9} distance={1.3} decay={1.4} />
+      <pointLight position={[1.78, 1.82, -1.62]} color="#ffd6a8" intensity={0.32} distance={1.3} decay={1.6} />
     </>
   )
 }
@@ -847,14 +847,14 @@ function Badges({ anchors }) {
         job,
         a: anchors[layout[i].hook],
         ...layout[i],
-        face: new THREE.MeshPhysicalMaterial({ map: toTexture(drawBadge(job, i, person.name), { flip: true, aniso: 8 }), roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12 }),
-        edge: new THREE.MeshStandardMaterial({ color: '#f4f2ed', roughness: 0.5 }),
-        strap: new THREE.MeshStandardMaterial({ map: strapTex, roughness: 0.85 }),
+        face: new THREE.MeshPhysicalMaterial({ map: toTexture(drawBadge(job, i, person.name), { flip: true, aniso: 8 }), roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.4, color: '#b9b5ad' }),
+        edge: new THREE.MeshStandardMaterial({ color: '#a9a59e', roughness: 0.6 }),
+        strap: new THREE.MeshStandardMaterial({ map: strapTex, roughness: 0.92, color: '#a4a4a4' }),
       }
     }).filter((x) => x.a)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fonts, anchors])
-  const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: 1, roughness: 0.28 }), [])
+  const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8e9196', metalness: 0.9, roughness: 0.4 }), [])
   useFrame((st) => {
     const t = st.clock.elapsedTime
     swings.current.forEach((g, i) => {
