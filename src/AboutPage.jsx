@@ -1,4 +1,4 @@
-import { person, projects, archive, skills, spoken, education, internships, achievements, leadership, publications, credits } from './content'
+import { person, projects, archive, skills, spoken, education, internships, achievements, publications, credits } from './content'
 import Writeup from './Writeup'
 
 const sections = [
@@ -8,7 +8,6 @@ const sections = [
   ['research', 'Research'],
   ['skills', 'Skills'],
   ['achievements', 'Achievements'],
-  ['leadership', 'Leadership'],
 ]
 
 /* Everything on one page, read like a resume: a pinned column with the name,
@@ -146,22 +145,6 @@ export default function AboutPage() {
               </li>
             ))}
           </ul>
-        </section>
-
-        <section id="leadership" aria-labelledby="h-lead">
-          <h2 id="h-lead">Leadership</h2>
-          <ol className="a-timeline">
-            {leadership.map((l) => (
-              <li key={l.org}>
-                <span className="a-when">{l.period}</span>
-                <div className="a-card">
-                  <h3>{l.role}</h3>
-                  <p className="a-sub">{l.org}</p>
-                  <p>{l.note}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
         </section>
 
         <footer className="a-foot">

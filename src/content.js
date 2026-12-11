@@ -256,22 +256,6 @@ export const spoken = [
   { name: 'German', level: 'B1' },
 ]
 
-/* Positions of responsibility. */
-export const leadership = [
-  {
-    role: 'Lead Organiser',
-    org: 'Pragyantra, first edition',
-    period: 'Feb — Apr 2026',
-    note: "The college's first flagship AI hackathon: an online screening round, then an 8-hour on-site final across 4 domains for about 100 teams. Led 50+ volunteers.",
-  },
-  {
-    role: 'Technical Head',
-    org: 'ACM Student Chapter',
-    period: 'Jan 2024 — Jan 2026',
-    note: "Led the technical team's workshops and industry talks. Organised the department's first 12-hour hackathon and launched Game of Codes, a 30-day DSA challenge now run on Unstop for 400+ students a year.",
-  },
-]
-
 /* Accepted, not yet in print: say so, and add the DOI once it exists. */
 export const publications = [
   {
@@ -305,7 +289,6 @@ export const copy = {
   workHeading: 'My work',
   workLine: 'Each project is a book on the shelf, written up with the numbers it was judged by. Scroll, or pick a book, and it opens.',
   moreHeading: 'More work',
-  leadershipHeading: 'Leadership',
   researchHeading: 'Research',
   moreOpen: 'View more past work',
   moreClose: 'Hide past work',
