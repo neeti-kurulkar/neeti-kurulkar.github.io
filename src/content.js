@@ -223,22 +223,14 @@ export const credits = [
    pass the pinned statement. Rewrite freely. */
 export const copy = {
   hero: 'MSc AI at Plaksha University. I measure how AI systems fail, then build the part that stops them.',
-  methodHeading: 'How I work',
-  method: 'I fix the test before I see the results, and I print the limits next to every score.',
-  readings: [
-    { v: '0 of 1,824', note: 'Attack scenarios that reached another customer\'s data once the bank bot\'s defense was on.' },
-    { v: '27.6 → 13.6%', note: 'Prompt-injection success on a local 4B model, before and after the defense.' },
-    { v: '0.89 °C', note: 'Street heat-stress error on unseen areas and heatwave days, 4.6× below the published baseline.' },
-    { v: '58.6 / 54.9%', note: 'News sentiment against always guessing: no evidence it predicts the stock, so the tool says so.' },
-  ],
-  workHeading: 'Selected work',
-  workLine: 'Each project with the numbers it was judged by. Pick a floppy disk in the crate, or a title here, and it opens on the monitors.',
+  workHeading: 'Projects',
+  workLine: 'Each project is a book on the shelf, written up with the numbers it was judged by. Scroll, or pick a book, and it opens.',
   moreHeading: 'More work',
   skillsHeading: 'Skills',
+  skillsLine: 'What I build with, on the screens at my desk.',
   educationHeading: 'Education',
   experienceHeading: 'Experience',
-  awardsHeading: 'Awards',
-  awardsLine: 'Hackathon results, from a city-wide win in Pune to the national Smart India Hackathon.',
+  awardsHeading: 'Achievements',
   contactHeading: 'Say hello',
   contactLine: 'Email is the quickest way to reach me.',
 }

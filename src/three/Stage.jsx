@@ -6,8 +6,8 @@ import { EffectComposer, Bloom, ToneMapping, Vignette } from '@react-three/postp
 import { ToneMappingMode, Effect } from 'postprocessing'
 import Room from './Room'
 import { useAnchors } from './anchors'
-import { STOPS, view } from './stops'
-import { set } from '../store'
+import { STOPS, INTRO, view } from './stops'
+import { set, get, useStore } from '../store'
 
 class ExposureEffect extends Effect {
   constructor() {
@@ -19,6 +19,7 @@ class ExposureEffect extends Effect {
 const exposureEffect = new ExposureEffect()
 
 const smooth = (t) => t * t * (3 - 2 * t)
+const easeOut = (t) => 1 - Math.pow(1 - t, 3)
 
 function Rig() {
   const { scene } = useGLTF('/room/room.glb')
@@ -53,6 +54,10 @@ function Rig() {
   }, [])
 
   const reduce = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const intro = useMemo(() => ({
+    cam: new THREE.Vector3(...INTRO.cam), look: new THREE.Vector3(...INTRO.look),
+    start: -1, skip: reduce || window.scrollY > window.innerHeight * 0.5,
+  }), [reduce])
   const tmp = useMemo(() => ({ cam: new THREE.Vector3(), look: new THREE.Vector3(), right: new THREE.Vector3() }), [])
 
   useFrame((_, dt) => {
@@ -78,6 +83,22 @@ function Rig() {
       shift += (s.shift - shift) * t
       exp += (s.exp - exp) * t
     }
+    // the opening shot: pull back from the glass into the hero framing
+    if (!intro.skip) {
+      const now = performance.now() / 1000
+      // the clock starts once the room has drawn and begun to fade in
+      if (intro.start < 0 && get().ready) intro.start = now + 0.25
+      if (intro.start < 0) intro.start = Infinity
+      if (intro.start === Infinity && get().ready) intro.start = now + 0.25
+      const t = Number.isFinite(intro.start) ? THREE.MathUtils.clamp((now - intro.start) / INTRO.seconds, 0, 1) : 0
+      const e = easeOut(t)
+      if (t < 1) {
+        tc.lerpVectors(intro.cam, tc, e)
+        tl.lerpVectors(intro.look, tl, e)
+        hfov = INTRO.hfov + (hfov - INTRO.hfov) * e
+        shift *= e
+      } else intro.skip = true
+    }
     const portrait = size.width < size.height * 0.9
     if (portrait) shift = 0
     // gentle parallax from the pointer
@@ -88,7 +109,7 @@ function Rig() {
     }
     if (!cur.current) cur.current = { cam: tc.clone(), look: tl.clone(), hfov, shift, exp }
     const c = cur.current
-    const k = reduce ? 1 : 1 - Math.exp(-dt * 4.5)
+    const k = reduce || !intro.skip ? 1 : 1 - Math.exp(-dt * 4.5)
     c.cam.lerp(tc, k)
     c.look.lerp(tl, k)
     c.hfov += (hfov - c.hfov) * k
@@ -121,8 +142,9 @@ function Ready() {
 
 export default function Stage() {
   const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches
+  const ready = useStore((st) => st.ready)
   return (
-    <div className="stage" aria-hidden="true">
+    <div className={`stage ${ready ? 'is-ready' : ''}`} aria-hidden="true">
       <Canvas
         dpr={mobile ? [1, 1.5] : [1, 1.75]}
         gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping, stencil: false }}

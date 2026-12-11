@@ -1,21 +1,20 @@
 import * as THREE from 'three'
 
 /* Everything the room shows that comes from content.js is drawn here into
-   canvases: the monitors, disk labels, book spines, certificates, badges and
-   plaques. One flat language: the page's faces, the room's colours. */
+   canvases: the monitors, project books, book spines, certificates, badges and
+   trophy plates. One flat language: the page's faces, the room's colours. */
 
 export const C = {
   night: '#0b0d12',
   screen: '#10151d',
   screen2: '#161d27',
-  bone: '#ebe5d6',
-  muted: '#a79f8d',
-  amber: '#e9a64f',
-  amberDeep: '#b9772a',
-  blue: '#7fa7d9',
+  bone: '#e8e6e1',
+  muted: '#9aa0aa',
+  moon: '#a7bfe8',
   sage: '#8fae8b',
   rose: '#d98b7f',
-  ink: '#1b1610',
+  ink: '#16181c',
+  paper: '#ece7da',
 }
 
 const DISPLAY = '"Unbounded", "Arial Black", sans-serif'
@@ -63,170 +62,339 @@ function fit(ctx, text, maxW, size, family, weight = 500) {
   return s
 }
 
-/* ---------------------------------------------------------------- monitors */
+/* ---------------------------------------------------------------- monitors
+   Drawn as a real desktop: wallpaper, menu bar, app windows with title bars,
+   and a thin black edge where the panel meets the bezel. */
 
-export function drawLeftScreen(project) {
-  const [c, x] = canvas(1600, 900)
-  x.fillStyle = C.screen
-  x.fillRect(0, 0, 1600, 900)
-  if (!project) return drawEditor(c, x)
-  // window bar
-  x.fillStyle = C.screen2
-  x.fillRect(0, 0, 1600, 64)
-  x.fillStyle = C.muted
-  x.font = `400 26px ${TEXT}`
-  x.fillText(`${project.name} · ${project.year}`, 48, 42)
-  // title
+function rr(x, X, Y, W, H, r) {
+  x.beginPath()
+  x.moveTo(X + r, Y)
+  x.arcTo(X + W, Y, X + W, Y + H, r)
+  x.arcTo(X + W, Y + H, X, Y + H, r)
+  x.arcTo(X, Y + H, X, Y, r)
+  x.arcTo(X, Y, X + W, Y, r)
+  x.closePath()
+}
+
+function desktop(w, h, clock = '23:41') {
+  const [c, x] = canvas(w, h)
+  const g = x.createLinearGradient(0, 0, w * 0.4, h)
+  g.addColorStop(0, '#1b2433')
+  g.addColorStop(0.55, '#121823')
+  g.addColorStop(1, '#0c1017')
+  x.fillStyle = g
+  x.fillRect(0, 0, w, h)
+  // a soft moon-blue glow in the wallpaper
+  const r = x.createRadialGradient(w * 0.78, h * 0.25, 10, w * 0.78, h * 0.25, h * 0.7)
+  r.addColorStop(0, 'rgba(120,150,210,0.18)')
+  r.addColorStop(1, 'rgba(120,150,210,0)')
+  x.fillStyle = r
+  x.fillRect(0, 0, w, h)
+  // menu bar
+  const mb = Math.round(h * 0.036)
+  x.fillStyle = 'rgba(8,10,14,0.72)'
+  x.fillRect(0, 0, w, mb)
   x.fillStyle = C.bone
-  const ts = fit(x, project.name.toUpperCase(), 1500, 64, DISPLAY, 800)
-  x.font = `800 ${ts}px ${DISPLAY}`
-  x.fillText(project.name.toUpperCase(), 48, 160)
-  // readings, 2 x 2
-  const rs = project.readings.slice(0, 4)
-  rs.forEach((r, i) => {
-    const col = i % 2
-    const row = Math.floor(i / 2)
-    const px = 48 + col * 776
-    const py = 290 + row * 300
-    x.fillStyle = col === 0 && row === 0 ? C.amber : C.bone
-    const vs = fit(x, r.v, 700, 104, TEXT, 500)
-    x.font = `500 ${vs}px ${TEXT}`
-    x.fillText(r.v, px, py + 80)
-    x.fillStyle = C.muted
-    x.font = `400 32px ${TEXT}`
-    wrap(x, r.k, 680).slice(0, 2).forEach((l, j) => x.fillText(l, px, py + 140 + j * 40))
+  x.font = `500 ${Math.round(mb * 0.52)}px ${TEXT}`
+  x.textBaseline = 'middle'
+  x.fillText('Neeti', mb * 0.8, mb / 2)
+  x.fillStyle = C.muted
+  ;['File', 'Edit', 'View', 'Window'].forEach((t, i) => x.fillText(t, mb * 3.4 + i * mb * 2.4, mb / 2))
+  x.textAlign = 'right'
+  x.fillStyle = C.bone
+  x.fillText(clock, w - mb * 0.8, mb / 2)
+  x.textAlign = 'left'
+  x.textBaseline = 'alphabetic'
+  return [c, x, mb]
+}
+
+function windowFrame(x, X, Y, W, H, title, { dark = true } = {}) {
+  x.save()
+  x.shadowColor = 'rgba(0,0,0,0.55)'
+  x.shadowBlur = 40
+  x.shadowOffsetY = 14
+  rr(x, X, Y, W, H, 14)
+  x.fillStyle = dark ? '#141922' : '#eceae4'
+  x.fill()
+  x.restore()
+  x.save()
+  rr(x, X, Y, W, H, 14)
+  x.clip()
+  x.fillStyle = dark ? '#1b212c' : '#dcd9d2'
+  x.fillRect(X, Y, W, 46)
+  ;['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => {
+    x.fillStyle = col
+    x.beginPath()
+    x.arc(X + 26 + i * 24, Y + 23, 7, 0, Math.PI * 2)
+    x.fill()
   })
+  x.fillStyle = dark ? C.muted : '#55524b'
+  x.font = `500 20px ${TEXT}`
+  x.textAlign = 'center'
+  x.fillText(title, X + W / 2, Y + 30)
+  x.textAlign = 'left'
+  x.restore()
+  return { X, Y: Y + 46, W, H: H - 46 }
+}
+
+function bezelEdge(c, x) {
+  x.strokeStyle = '#000'
+  x.lineWidth = Math.round(c.width * 0.012)
+  x.strokeRect(0, 0, c.width, c.height)
+}
+
+function groupsFrom(skills, spoken) {
+  return [
+    ...skills.map((g) => ({ name: g.group, items: g.items.split(' · ') })),
+    { name: 'Spoken', items: spoken.map((l) => `${l.name} (${l.level})`) },
+  ]
+}
+
+export function drawLeftScreen(state) {
+  const [c, x] = desktop(1600, 900)
+  if (state?.kind === 'skills') {
+    const groups = groupsFrom(state.skills, state.spoken)
+    const a = state.index
+    const w = windowFrame(x, 90, 74, 1420, 780, 'Skills')
+    // sidebar
+    x.fillStyle = '#10151d'
+    x.fillRect(w.X, w.Y, 330, w.H)
+    groups.forEach((g, i) => {
+      const y = w.Y + 46 + i * 64
+      if (i === a) {
+        rr(x, w.X + 16, y - 36, 298, 54, 10)
+        x.fillStyle = 'rgba(167,191,232,0.16)'
+        x.fill()
+      }
+      x.fillStyle = i === a ? C.moon : C.bone
+      x.font = `500 28px ${TEXT}`
+      x.fillText(g.name, w.X + 38, y)
+      x.fillStyle = C.muted
+      x.font = `400 22px ${TEXT}`
+      x.textAlign = 'right'
+      x.fillText(String(g.items.length), w.X + 300, y)
+      x.textAlign = 'left'
+    })
+    const g = groups[Math.max(0, a)]
+    x.fillStyle = C.bone
+    x.font = `800 64px ${DISPLAY}`
+    x.fillText(g.name.toUpperCase(), w.X + 390, w.Y + 110)
+    const cols = g.items.length > 6 ? 2 : 1
+    g.items.forEach((it, i) => {
+      const col = Math.floor(i / Math.ceil(g.items.length / cols))
+      const row = i % Math.ceil(g.items.length / cols)
+      const px = w.X + 392 + col * 480
+      const py = w.Y + 200 + row * 72
+      x.fillStyle = C.moon
+      x.beginPath()
+      x.arc(px + 8, py - 11, 6, 0, Math.PI * 2)
+      x.fill()
+      x.fillStyle = C.bone
+      x.font = `400 36px ${TEXT}`
+      x.fillText(it, px + 30, py)
+    })
+  } else {
+    const w = windowFrame(x, 90, 74, 1420, 780, 'Room.jsx — night-room')
+    editor(x, w)
+  }
+  bezelEdge(c, x)
   return c
 }
 
-function drawEditor(c, x) {
-  x.fillStyle = C.screen2
-  x.fillRect(0, 0, 330, 900)
+function editor(x, w) {
+  x.fillStyle = '#10151d'
+  x.fillRect(w.X, w.Y, 260, w.H)
   x.fillStyle = C.muted
-  x.font = `400 26px ${TEXT}`
-  ;['room', '  src', '    App.jsx', '    Room.jsx', '    content.js', '  public', '    room.glb'].forEach((l, i) =>
-    x.fillText(l, 36, 72 + i * 44),
+  x.font = `400 22px ${TEXT}`
+  ;['night-room', '  src', '    App.jsx', '    Room.jsx', '    content.js', '  public', '    room.glb'].forEach((l, i) =>
+    x.fillText(l, w.X + 24, w.Y + 46 + i * 38),
   )
   const lines = [
-    ['#c49a6c', 'import'], ['#ebe5d6', ' { projects } '], ['#c49a6c', 'from'], ['#8fae8b', " './content'"], null,
-    ['#c49a6c', 'export function'], ['#7fa7d9', ' Monitor'], ['#ebe5d6', '({ disk }) {'], null,
-    ['#ebe5d6', '  const p = projects.find(x => x.id === disk)'], null,
-    ['#a79f8d', '  // the readings are the point'], null,
-    ['#c49a6c', '  return'], ['#ebe5d6', ' <Readings of={p.readings} />'], null,
-    ['#ebe5d6', '}'], null, null,
-    ['#a79f8d', '// pick a floppy disk from the crate'], null,
+    [['#c49a6c', 'import'], ['#e8e6e1', ' { projects } '], ['#c49a6c', 'from'], ['#8fae8b', " './content'"]],
+    [],
+    [['#c49a6c', 'export function'], ['#a7bfe8', ' Shelf'], ['#e8e6e1', '() {']],
+    [['#e8e6e1', '  return projects.map((p) => (']],
+    [['#e8e6e1', '    <Book key={p.id} title={p.name} />']],
+    [['#e8e6e1', '  ))']],
+    [['#e8e6e1', '}']],
+    [],
+    [['#9aa0aa', '// every number is measured before it is believed']],
   ]
-  let lx = 380
-  let ly = 80
-  let n = 1
-  x.font = `400 30px ${CODE}`
-  x.fillStyle = '#4b5462'
-  x.fillText(String(n), 350 - 30, ly)
-  for (const tok of lines) {
-    if (tok === null) {
-      ly += 46
-      lx = 380
-      n += 1
-      x.fillStyle = '#4b5462'
-      x.fillText(String(n).padStart(2, ' '), 350 - 34, ly)
-      continue
-    }
-    x.fillStyle = tok[0]
-    x.fillText(tok[1], lx, ly)
-    lx += x.measureText(tok[1]).width
-  }
-  return c
+  x.font = `400 26px ${CODE}`
+  lines.forEach((toks, i) => {
+    const y = w.Y + 52 + i * 44
+    x.fillStyle = '#4b5462'
+    x.fillText(String(i + 1).padStart(2, ' '), w.X + 284, y)
+    let lx = w.X + 340
+    toks.forEach(([col, t]) => {
+      x.fillStyle = col
+      x.fillText(t, lx, y)
+      lx += x.measureText(t).width
+    })
+  })
 }
 
-export function drawRightScreen(project) {
-  const [c, x] = canvas(1600, 900)
-  x.fillStyle = project ? '#121820' : C.screen
-  x.fillRect(0, 0, 1600, 900)
-  if (!project) {
+export function drawRightScreen(state) {
+  const [c, x] = desktop(1600, 900, '23:42')
+  if (state?.kind === 'skills') {
+    const groups = groupsFrom(state.skills, state.spoken)
+    const g = groups[Math.max(0, state.index)]
+    const w = windowFrame(x, 120, 90, 1360, 740, 'zsh — neeti')
+    x.fillStyle = '#0d1116'
+    x.fillRect(w.X, w.Y, w.W, w.H)
+    x.font = `400 30px ${CODE}`
+    const out = [
+      ['#8fae8b', `$ neeti skills --group ${g.name.toLowerCase()}`],
+      ...g.items.map((it) => ['#e8e6e1', `  ${it}`]),
+      ['#9aa0aa', ''],
+      ['#a7bfe8', `${g.items.length} listed, all used in a project above`],
+      ['#8fae8b', '$ _'],
+    ]
+    out.slice(0, 15).forEach(([col, t], i) => {
+      x.fillStyle = col
+      x.fillText(t, w.X + 40, w.Y + 58 + i * 44)
+    })
+  } else {
+    const w = windowFrame(x, 160, 110, 1280, 700, 'neeti-kurulkar.github.io')
+    x.fillStyle = '#0b0d12'
+    x.fillRect(w.X, w.Y, w.W, w.H)
     x.fillStyle = C.bone
-    x.font = `800 120px ${DISPLAY}`
-    x.fillText('NK', 72, 230)
-    x.font = `400 40px ${TEXT}`
+    x.font = `800 96px ${DISPLAY}`
+    x.fillText('NEETI KURULKAR', w.X + 70, w.Y + 250)
     x.fillStyle = C.muted
-    ;['MSc AI · Plaksha University', 'AI evaluation and safety'].forEach((l, i) => x.fillText(l, 76, 320 + i * 56))
-    x.fillStyle = C.amber
-    x.fillRect(76, 520, 520, 92)
-    x.fillStyle = C.ink
-    x.font = `500 36px ${TEXT}`
-    x.fillText('Pick a disk to open it', 108, 578)
-    return c
+    x.font = `400 32px ${TEXT}`
+    x.fillText('I measure how AI systems fail, then build the part that stops them.', w.X + 74, w.Y + 330)
+    rr(x, w.X + 74, w.Y + 400, 260, 64, 32)
+    x.fillStyle = 'rgba(167,191,232,0.2)'
+    x.fill()
+    x.fillStyle = C.bone
+    x.font = `500 26px ${TEXT}`
+    x.fillText('Work with me', w.X + 124, w.Y + 442)
   }
-  x.fillStyle = C.muted
-  x.font = `400 30px ${TEXT}`
-  x.fillText(project.tags.join(' · '), 72, 96)
-  x.fillStyle = C.bone
-  x.font = `400 40px ${TEXT}`
-  const lines = wrap(x, project.blurb, 1440)
-  lines.slice(0, 8).forEach((l, i) => x.fillText(l, 72, 190 + i * 58))
-  const y0 = 190 + Math.min(lines.length, 8) * 58 + 60
-  x.fillStyle = C.amber
-  x.font = `500 34px ${TEXT}`
-  x.fillText('Stack', 72, y0)
-  x.fillStyle = C.bone
-  x.font = `400 34px ${TEXT}`
-  wrap(x, project.stack.join(', '), 1300).slice(0, 2).forEach((l, i) => x.fillText(l, 200, y0 + i * 48))
+  bezelEdge(c, x)
   return c
 }
 
-export function drawLaptopScreen(project) {
-  const [c, x] = canvas(1280, 800)
+export function drawLaptopScreen(state) {
+  const [c, x] = desktop(1280, 800, '23:42')
+  const w = windowFrame(x, 70, 70, 1140, 660, 'notes')
   x.fillStyle = '#0d1116'
-  x.fillRect(0, 0, 1280, 800)
+  x.fillRect(w.X, w.Y, w.W, w.H)
   x.font = `400 30px ${CODE}`
-  const out = project
-    ? [
-        ['#8fae8b', `$ python report.py --project ${project.id}`],
-        ['#a79f8d', `loading results … done`],
-        ...project.readings.map((r) => ['#ebe5d6', `${r.k.padEnd(24, ' ').slice(0, 30)}  ${r.v}`]),
-        ['#a79f8d', ''],
-        ['#e9a64f', `limits printed: yes`],
-        ['#8fae8b', '$ _'],
-      ]
-    : [
-        ['#8fae8b', '$ npm run dev'],
-        ['#a79f8d', '  VITE ready in 412 ms'],
-        ['#a79f8d', '  Local:   http://localhost:5173/'],
-        ['#a79f8d', ''],
-        ['#8fae8b', '$ _'],
-      ]
+  const out = state?.kind === 'skills'
+    ? [['#a7bfe8', 'spoken'], ...state.spoken.map((l) => ['#e8e6e1', `  ${l.name.padEnd(10, ' ')} ${l.level}`])]
+    : [['#8fae8b', '$ npm run dev'], ['#9aa0aa', '  VITE ready in 412 ms'], ['#9aa0aa', '  Local:   http://localhost:5173/'], ['#8fae8b', '$ _']]
   out.forEach(([col, t], i) => {
     x.fillStyle = col
-    x.fillText(t, 48, 80 + i * 54)
+    x.fillText(t, w.X + 40, w.Y + 64 + i * 50)
   })
+  bezelEdge(c, x)
   return c
 }
 
-/* ---------------------------------------------------------------- objects */
+/* ---------------------------------------------------------------- project books
+   One cloth-bound book per featured project. Spine and cover carry the title
+   in foil; opened, the first page is the project's own page. */
 
-export const diskColours = ['#c9873a', '#36506f', '#5f7a4a', '#8e3f35', '#2f3136', '#a68b5b', '#4e5d6c']
+export const clothColours = ['#23364f', '#5a2a28', '#2f4535', '#3a3150', '#4a3a26', '#26414a']
+const FOIL = '#d8c38e'
 
-export function drawDiskLabel(project, i) {
-  const [c, x] = canvas(512, 512)
-  x.fillStyle = diskColours[i % diskColours.length]
-  x.fillRect(0, 0, 512, 512)
-  // standing in the crate, the label end is the end that shows: label at the top
-  x.fillStyle = '#ece6d4'
-  x.fillRect(46, 14, 420, 260)
-  x.fillStyle = '#c94f3a'
-  x.fillRect(46, 256, 420, 18)
-  x.fillStyle = '#1b1610'
-  const t = project.name.split(':')[0]
-  const s = fit(x, t, 380, 44, TEXT, 500)
-  x.font = `500 ${s}px ${TEXT}`
-  wrap(x, t, 380).slice(0, 3).forEach((l, j) => x.fillText(l, 66, 70 + j * (s + 8)))
+export function drawBookSpine(p, i) {
+  const [c, x] = canvas(256, 1400)
+  x.fillStyle = clothColours[i % clothColours.length]
+  x.fillRect(0, 0, 256, 1400)
+  // cloth grain
+  for (let k = 0; k < 2200; k++) {
+    x.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`
+    x.fillRect(Math.random() * 256, Math.random() * 1400, 2, 2)
+  }
+  x.fillStyle = FOIL
+  x.fillRect(0, 110, 256, 5)
+  x.fillRect(0, 124, 256, 2)
+  x.fillRect(0, 1276, 256, 2)
+  x.fillRect(0, 1285, 256, 5)
+  x.save()
+  x.translate(128, 700)
+  x.rotate(Math.PI / 2)
+  const t = p.name.split(':')[0].toUpperCase()
+  const s = fit(x, t, 1000, 84, DISPLAY, 800)
+  x.font = `800 ${s}px ${DISPLAY}`
+  x.textAlign = 'center'
+  x.textBaseline = 'middle'
+  x.fillText(t, 0, 4)
+  x.restore()
+  x.fillStyle = FOIL
+  x.font = `500 40px ${TEXT}`
+  x.textAlign = 'center'
+  x.fillText(p.year, 128, 1360)
+  x.fillText('NK', 128, 74)
+  return c
+}
+
+export function drawBookCover(p, i) {
+  const [c, x] = canvas(768, 1100)
+  x.fillStyle = clothColours[i % clothColours.length]
+  x.fillRect(0, 0, 768, 1100)
+  for (let k = 0; k < 5000; k++) {
+    x.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`
+    x.fillRect(Math.random() * 768, Math.random() * 1100, 2, 2)
+  }
+  x.strokeStyle = FOIL
+  x.lineWidth = 3
+  x.strokeRect(44, 44, 680, 1012)
+  x.fillStyle = FOIL
+  const t = p.name.split(':')[0].toUpperCase()
+  const s = fit(x, t, 600, 64, DISPLAY, 800)
+  x.font = `800 ${s}px ${DISPLAY}`
+  wrap(x, t, 600).slice(0, 4).forEach((l, j) => x.fillText(l, 84, 330 + j * (s + 12)))
+  x.font = `400 32px ${TEXT}`
+  x.fillText(p.tags.join(' · '), 86, 900)
+  x.fillText('Neeti Kurulkar · ' + p.year, 86, 960)
+  return c
+}
+
+export function drawProjectPage(p) {
+  const [c, x] = canvas(768, 1100)
+  x.fillStyle = C.paper
+  x.fillRect(0, 0, 768, 1100)
+  x.fillStyle = '#1a1712'
+  const t = p.name.toUpperCase()
+  const s = fit(x, t, 640, 44, DISPLAY, 800)
+  x.font = `800 ${s}px ${DISPLAY}`
+  const tl = wrap(x, t, 640).slice(0, 3)
+  tl.forEach((l, j) => x.fillText(l, 64, 130 + j * (s + 8)))
+  let y = 130 + tl.length * (s + 8) + 10
+  x.fillStyle = '#6d6556'
   x.font = `400 26px ${TEXT}`
-  x.fillStyle = '#5a5248'
-  x.fillText(project.year, 66, 238)
-  // metal shutter
-  x.fillStyle = '#b8b9b6'
-  x.fillRect(130, 362, 250, 150)
-  x.fillStyle = '#8d8e8b'
-  x.fillRect(300, 384, 48, 106)
+  x.fillText(`${p.year} · ${p.tags.join(' · ')}`, 64, y)
+  y += 70
+  p.readings.slice(0, 4).forEach((r, j) => {
+    x.fillStyle = j === 0 ? '#2f4f86' : '#1a1712'
+    const vs = fit(x, r.v, 640, 62, TEXT, 500)
+    x.font = `500 ${vs}px ${TEXT}`
+    x.fillText(r.v, 64, y + 52)
+    x.fillStyle = '#6d6556'
+    x.font = `400 26px ${TEXT}`
+    x.fillText(r.k, 64, y + 92)
+    y += 150
+  })
+  x.fillStyle = '#6d6556'
+  x.font = `400 24px ${TEXT}`
+  wrap(x, 'Built with ' + p.stack.join(', '), 640).slice(0, 2).forEach((l, j) => x.fillText(l, 64, 1010 + j * 32))
+  return c
+}
+
+export function drawEndpaper(p, i) {
+  const [c, x] = canvas(768, 1100)
+  x.fillStyle = '#e2dccb'
+  x.fillRect(0, 0, 768, 1100)
+  x.globalAlpha = 0.18
+  x.fillStyle = clothColours[i % clothColours.length]
+  for (let yy = 0; yy < 1100; yy += 44) for (let xx = (yy / 44) % 2 ? 22 : 0; xx < 768; xx += 44) x.fillRect(xx, yy, 14, 14)
+  x.globalAlpha = 1
+  x.fillStyle = '#3c372e'
+  x.font = `400 28px ${TEXT}`
+  wrap(x, p.blurb, 600).slice(0, 12).forEach((l, j) => x.fillText(l, 84, 220 + j * 40))
   return c
 }
 
@@ -302,21 +470,21 @@ export function drawBadge(job, i) {
   return c
 }
 
-export function drawPlaque(a) {
-  const [c, x] = canvas(512, 384)
-  x.fillStyle = '#c8a25a'
-  x.fillRect(0, 0, 512, 384)
-  x.fillStyle = '#e2c27f'
-  x.fillRect(18, 18, 476, 348)
+export function drawTrophyPlate(a) {
+  const [c, x] = canvas(512, 200)
+  x.fillStyle = '#b89350'
+  x.fillRect(0, 0, 512, 200)
+  x.fillStyle = '#d9b874'
+  x.fillRect(8, 8, 496, 184)
   x.fillStyle = '#2a2118'
   x.textAlign = 'center'
-  x.font = `800 92px ${DISPLAY}`
-  x.fillText(a.place.toUpperCase(), 256, 140)
-  const s = fit(x, a.name, 440, 34, TEXT, 500)
+  x.font = `800 54px ${DISPLAY}`
+  x.fillText(a.place.toUpperCase(), 256, 82)
+  const s = fit(x, a.name, 460, 30, TEXT, 500)
   x.font = `500 ${s}px ${TEXT}`
-  x.fillText(a.name, 256, 220)
-  x.font = `400 26px ${TEXT}`
+  x.fillText(a.name, 256, 132)
+  x.font = `400 22px ${TEXT}`
   x.fillStyle = '#5a4a32'
-  wrap(x, a.of, 440).slice(0, 2).forEach((l, j) => x.fillText(l, 256, 272 + j * 34))
+  x.fillText(a.of, 256, 170)
   return c
 }
