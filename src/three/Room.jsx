@@ -196,6 +196,11 @@ export default function Room() {
         s[name] = o
         return
       }
+      // the hooks are polished brass, lit live so they read against the dark panel
+      if (/^HOOK_\d$/.test(name)) {
+        o.material = new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 1, roughness: 0.22 })
+        return
+      }
       if (name === 'CHAIR') {
         s.chair = o
         o.userData.home ||= { p: o.position.clone(), r: o.rotation.y }
@@ -300,6 +305,8 @@ function RuntimeLights() {
       <spotLight position={[1.95, 2.3, -0.66]} target={target} color="#ffd9a0" intensity={6} angle={0.55} penumbra={0.6} distance={2} decay={1.5} />
       <pointLight position={[0.9, 1.05, -1.6]} color="#9fb7e8" intensity={0.35} distance={1.8} decay={1.6} />
       <pointLight position={[-1.2, 1.95, -0.7]} color="#ffcf9a" intensity={0.9} distance={2.4} decay={1.6} />
+      {/* soft warm fill on the hooks and lanyards by the right bookcase */}
+      <pointLight position={[1.78, 1.82, -1.62]} color="#ffd6a8" intensity={0.9} distance={1.3} decay={1.4} />
     </>
   )
 }
@@ -827,8 +834,8 @@ function Badges({ anchors }) {
   const swings = useRef([])
   const cards = useRef([])
   const layout = [
-    { hook: 'HOOK_1_anchor', drop: 0.3, lean: 0.13, z: -0.016 },
-    { hook: 'HOOK_2_anchor', drop: 0.115, lean: -0.3, z: -0.022 },
+    { hook: 'HOOK_1_anchor', drop: 0.3, lean: 0.13, z: 0.006 },
+    { hook: 'HOOK_2_anchor', drop: 0.115, lean: -0.3, z: 0.0 },
   ]
   const items = useMemo(() => {
     if (!fonts) return []
