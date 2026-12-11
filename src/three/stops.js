@@ -9,7 +9,7 @@ export const STOPS = {
   // framing is done by moving the camera instead.
   hero: { hfov: 74, shift: 0, exp: 1, cam: [0, 1.28, 2.0], look: [0, 1.28, -2.1] },
   projects: { hfov: 62, shift: -0.12, exp: 2.3, cam: [0.55, 1.36, -0.62], look: [-2.12, 1.22, -0.66] },
-  research: { hfov: 58, shift: 0.12, exp: 1.1, cam: [-0.05, 1.32, -0.6], look: [-0.62, 1.12, -1.75] },
+  research: { hfov: 60, shift: 0.12, exp: 0.9, cam: [-0.02, 1.5, -0.5], look: [-0.38, 0.86, -1.62] },
   skills: { hfov: 62, shift: 0.12, exp: 1, cam: [0.9, 1.32, -0.25], look: [0.9, 0.98, -1.85] },
   education: { hfov: 58, shift: 0.12, exp: 2.0, cam: [-0.1, 1.5, -0.62], look: [-2.06, 1.48, -0.66] },
   experience: { hfov: 58, shift: -0.12, exp: 2.2, cam: [1.44, 1.52, -1.98], look: [2.1, 1.5, -1.2] },
