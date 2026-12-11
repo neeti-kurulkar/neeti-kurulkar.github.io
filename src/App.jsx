@@ -41,6 +41,7 @@ export default function App() {
         <div className="loop-tail" aria-hidden="true" />
       </main>
       <ProjectDialog />
+      <VideoPlayer />
     </>
   )
 }
@@ -175,7 +176,9 @@ function ProjectPanel({ p }) {
           {p.demo && <a className="link" href={p.demo.href} target="_blank" rel="noreferrer">{p.demo.label}</a>}
           {p.code && <a className="link" href={p.code} target="_blank" rel="noreferrer">Code</a>}
         </div>
-        {p.shot && (
+        {p.clip ? (
+          <ClipPreview clip={p.clip} title={p.name} />
+        ) : p.shot && (
           <figure className="shot">
             <img src={p.shot.src} alt={p.shot.alt} width="1200" height="750" loading="lazy" />
           </figure>
@@ -356,6 +359,76 @@ function Contact() {
         </div>
       </div>
     </section>
+  )
+}
+
+/* ---------------------------------------------------------------- demo clips
+   A short silent loop on the card, playing only while it is on screen.
+   Clicking it plays the full demo full screen. */
+
+let openPlayerFn = () => {}
+
+function ClipPreview({ clip, title }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) v.play().catch(() => {})
+      else v.pause()
+    }, { threshold: 0.25 })
+    io.observe(v)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <figure className="shot clip">
+      <button type="button" className="clip-button" onClick={() => openPlayerFn({ ...clip, title })} aria-label={`Play the ${title} demo full screen`}>
+        <video ref={ref} src={clip.preview} poster={clip.poster} muted loop playsInline preload="metadata" aria-hidden="true" />
+        <span className="clip-label">
+          <span className="clip-play" aria-hidden="true" />
+          Watch the demo <span className="clip-length">{clip.length}</span>
+        </span>
+      </button>
+      <figcaption className="meta">{clip.alt}</figcaption>
+    </figure>
+  )
+}
+
+function VideoPlayer() {
+  const [clip, setClip] = useState(null)
+  const box = useRef(null)
+  const vid = useRef(null)
+  useEffect(() => {
+    openPlayerFn = (c) => setClip(c)
+  }, [])
+  useEffect(() => {
+    if (!clip) return
+    const el = box.current
+    el?.requestFullscreen?.().catch(() => {})
+    vid.current?.focus()
+    const onKey = (e) => { if (e.key === 'Escape') close() }
+    const onFs = () => { if (!document.fullscreenElement) setClip(null) }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onFs)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onFs)
+    }
+  }, [clip])
+  const close = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    setClip(null)
+  }
+  if (!clip) return null
+  return (
+    <div className="player" ref={box} role="dialog" aria-modal="true" aria-label={`${clip.title} demo`}>
+      <video ref={vid} src={clip.full} poster={clip.poster} controls autoPlay playsInline />
+      <div className="player-bar">
+        <p>{clip.title}</p>
+        <button type="button" className="btn" onClick={close}>Close</button>
+      </div>
+    </div>
   )
 }
 

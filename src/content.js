@@ -91,6 +91,7 @@ export const projects = [
       ],
     },
     stack: ['Python', 'FastF1', 'FastAPI', 'MCP', 'React', 'Three.js'],
+    clip: { preview: '/work/parcferme-preview.mp4', full: '/work/parcferme-demo.mp4', poster: '/work/parcferme-poster.jpg', length: '1:06', alt: 'The Pit Wall Replay dashboard replaying the Spanish Grand Prix lap by lap.' },
     code: 'https://github.com/Parth-rait/parc-ferme',
   },
   {
