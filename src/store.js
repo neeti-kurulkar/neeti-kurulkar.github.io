@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react'
 
 /* One small shared state for the DOM and the 3D room.
-   project: id of the project on the monitors (null = the default code screen)
-   skill:   index of the skill group whose books are pulled out (-1 = none)
+   project: id of the project whose book is open (null = all on the shelf)
+   archive: the open spread of the past-work book (-1 = on the shelf)
+   skill:   index of the skill group on the monitors (-1 = the desktop)
    lamp:    the desk lamp, on or off
    ready:   the room has loaded and drawn its first frame
    webgl:   false when the browser cannot draw the room */
-const state = { project: null, skill: -1, lamp: true, ready: false, webgl: true }
+const state = { project: null, archive: -1, skill: -1, lamp: true, ready: false, webgl: true }
 const listeners = new Set()
 
 export function set(patch) {

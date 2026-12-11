@@ -18,6 +18,7 @@ export const C = {
 }
 
 const DISPLAY = '"Unbounded", "Arial Black", sans-serif'
+const SERIF = '"Newsreader", Georgia, serif'
 const TEXT = '"Onest", "Segoe UI", system-ui, sans-serif'
 const CODE = '"Cascadia Mono", "Consolas", ui-monospace, monospace' // taste-skill-ignore: literal code on the monitors
 
@@ -571,5 +572,120 @@ export function drawTrophyPlate(a) {
   x.font = `400 22px ${TEXT}`
   x.fillStyle = '#5a4a32'
   x.fillText(a.of, 256, 170)
+  return c
+}
+
+/* ---------------------------------------------------------------- past work
+   One book, one spread per project: the left page names it, the right page
+   shows it (its screenshot when there is one, else its links). */
+
+export function drawArchiveSpine() {
+  const [c, x] = canvas(256, 1400)
+  x.fillStyle = '#2a333e'
+  x.fillRect(0, 0, 256, 1400)
+  for (let k = 0; k < 2200; k++) {
+    x.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`
+    x.fillRect(Math.random() * 256, Math.random() * 1400, 2, 2)
+  }
+  x.fillStyle = '#c9d2dc'
+  x.fillRect(0, 110, 256, 4)
+  x.fillRect(0, 1286, 256, 4)
+  x.save()
+  x.translate(128, 700)
+  x.rotate(Math.PI / 2)
+  x.font = `500 96px ${SERIF}`
+  x.textAlign = 'center'
+  x.textBaseline = 'middle'
+  x.fillText('Past work', 0, 4)
+  x.restore()
+  x.font = `500 38px ${TEXT}`
+  x.textAlign = 'center'
+  x.fillText('NK', 128, 74)
+  return c
+}
+
+export function drawArchiveCover() {
+  const [c, x] = canvas(768, 1100)
+  x.fillStyle = '#2a333e'
+  x.fillRect(0, 0, 768, 1100)
+  for (let k = 0; k < 5000; k++) {
+    x.fillStyle = `rgba(255,255,255,${Math.random() * 0.028})`
+    x.fillRect(Math.random() * 768, Math.random() * 1100, 2, 2)
+  }
+  x.strokeStyle = '#c9d2dc'
+  x.lineWidth = 3
+  x.strokeRect(44, 44, 680, 1012)
+  x.fillStyle = '#dde3ea'
+  x.font = `500 96px ${SERIF}`
+  x.fillText('Past work', 84, 360)
+  x.font = `400 32px ${TEXT}`
+  x.fillText('Neeti Kurulkar · 2024 to 2026', 86, 960)
+  return c
+}
+
+export function drawArchiveLeft(a, i, n) {
+  const [c, x] = paper(640, 916)
+  gutter(x, 640, 916, 'left')
+  const L = 64
+  const R = 576
+  x.fillStyle = SOFT
+  x.font = `500 17px ${TEXT}`
+  x.fillText('PAST WORK', L, 62)
+  x.textAlign = 'right'
+  x.fillText(`NO. ${String(i + 1).padStart(2, '0')} OF ${String(n).padStart(2, '0')}`, R, 62)
+  x.textAlign = 'left'
+  x.fillStyle = SOFT
+  x.font = `400 22px ${TEXT}`
+  x.fillText(a.year, L, 150)
+  x.fillStyle = INK
+  const s = fit(x, a.name.split(' ').sort((m, k) => k.length - m.length)[0], R - L, 54, SERIF, 500)
+  x.font = `500 ${s}px ${SERIF}`
+  const tl = wrap(x, a.name, R - L).slice(0, 3)
+  tl.forEach((l, j) => x.fillText(l, L, 210 + j * (s + 6)))
+  let y = 210 + tl.length * (s + 6) + 30
+  x.fillStyle = INK
+  x.font = `400 23px ${TEXT}`
+  wrap(x, a.note, R - L).slice(0, 15).forEach((l) => { x.fillText(l, L, y); y += 35 })
+  x.fillStyle = SOFT
+  x.textAlign = 'center'
+  x.font = `400 17px ${TEXT}`
+  x.fillText(String(2 * i + 2), 320, 878)
+  return c
+}
+
+export function drawArchiveRight(a, i, img) {
+  const [c, x] = paper(640, 916)
+  gutter(x, 640, 916, 'right')
+  const L = 64
+  const R = 576
+  if (img) {
+    const w = R - L
+    const h = Math.round(w / 1.6)
+    x.fillStyle = '#d8d1c0'
+    x.fillRect(L - 8, 150 - 8, w + 16, h + 16)
+    x.drawImage(img, L, 150, w, h)
+    x.fillStyle = SOFT
+    x.font = `400 19px ${TEXT}`
+    x.fillText(`${a.name}, ${a.year}`, L, 150 + h + 44)
+  } else {
+    x.fillStyle = 'rgba(27,26,23,0.12)'
+    x.font = `500 220px ${SERIF}`
+    x.fillText(a.year, L - 6, 380)
+  }
+  let y = img ? 640 : 520
+  const host = (u) => u.replace(/^https?:\/\//, '').replace(/\/$/, '')
+  ;[['Open it', a.demo], ['Code', a.code]].filter(([, u]) => u).forEach(([k, u]) => {
+    x.fillStyle = SOFT
+    x.font = `500 17px ${TEXT}`
+    x.fillText(k.toUpperCase(), L, y)
+    x.fillStyle = BLUE
+    x.font = `400 21px ${TEXT}`
+    wrap(x, host(u), R - L).slice(0, 2).forEach((l, j) => x.fillText(l, L, y + 30 + j * 28))
+    y += 100
+  })
+  x.fillStyle = SOFT
+  x.textAlign = 'center'
+  x.font = `400 17px ${TEXT}`
+  x.fillText(String(2 * i + 3), 320, 878)
   return c
 }

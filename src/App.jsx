@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  person, projects, archive, skills, spoken, education, internships, achievements, credits, copy,
-} from './content'
-import { set, useStore } from './store'
+import { person, projects, archive, skills, spoken, education, internships, achievements, copy } from './content'
+import { get, set, useStore } from './store'
 import { hasWebGL } from './webgl'
 import { useReveal } from './useReveal'
 
@@ -14,7 +12,7 @@ export default function App() {
   const [webgl] = useState(hasWebGL)
   const ready = useStore((s) => s.ready)
   useReveal()
-  useGlassPointer()
+  useLoop()
   return (
     <>
       <a className="skip" href="#projects">Skip to the projects</a>
@@ -38,32 +36,32 @@ export default function App() {
         <Experience />
         <Achievements />
         <Contact />
+        <Hero loop />
       </main>
-      <Footer />
       <ProjectDialog />
     </>
   )
 }
 
-/* The glass highlight follows the pointer across any .glass control. */
-function useGlassPointer() {
+/* The tour loops: the page ends on a copy of the opening scene, and reaching
+   it puts the visitor back at the top, where the same scene is waiting. */
+function useLoop() {
   useEffect(() => {
-    const move = (e) => {
-      const el = e.target.closest?.('.glass')
-      if (!el) return
-      const r = el.getBoundingClientRect()
-      el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`)
-      el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`)
+    const onScroll = () => {
+      const loop = document.querySelector('.hero-loop')
+      if (!loop) return
+      const top = loop.getBoundingClientRect().top + window.scrollY
+      if (window.scrollY >= top - 1) window.scrollTo({ top: window.scrollY - top, behavior: 'instant' })
     }
-    window.addEventListener('pointermove', move, { passive: true })
-    return () => window.removeEventListener('pointermove', move)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 }
 
 function LampSwitch() {
   const lamp = useStore((s) => s.lamp)
   return (
-    <button type="button" className="glass glass-quiet lamp" aria-pressed={lamp} onClick={() => set({ lamp: !lamp })}>
+    <button type="button" className="btn btn-quiet lamp" aria-pressed={lamp} onClick={() => set({ lamp: !lamp })}>
       <span className="lamp-dot" data-on={lamp} aria-hidden="true" />
       {lamp ? 'Lamp on' : 'Lamp off'}
     </button>
@@ -73,34 +71,37 @@ function LampSwitch() {
 function Nav() {
   return (
     <header className="nav">
-      <a className="wordmark" href="#top">Neeti Kurulkar</a>
+      <a className="wordmark" href="#top">
+        <span>{person.name}</span>
+        <span className="wordmark-sub">{person.where}</span>
+      </a>
       <nav aria-label="Sections">
         <a href="#projects">Projects</a>
         <a href="#skills">Skills</a>
         <a href="#education">Background</a>
         <a href="#contact">Contact</a>
+        <a href="/about/">About</a>
       </nav>
       <div className="nav-actions">
         <LampSwitch />
-        <a className="glass" href={mail}>Work with me</a>
+        <a className="btn" href={mail}>Work with me</a>
       </div>
     </header>
   )
 }
 
-function Hero() {
+function Hero({ loop = false }) {
   return (
-    <section className="hero" id="top" data-stop="hero">
-      <h1 className="title">
-        <span>Neeti</span> <span>Kurulkar</span>
-      </h1>
-      <div className="hero-foot">
-        <p className="hero-line" data-reveal>{copy.hero}</p>
-        <div className="hero-actions" data-reveal>
-          <a className="glass glass-big" href={mail}>Work with me</a>
-          <a className="link" href="#projects">See the projects</a>
-        </div>
-      </div>
+    <section className={`hero ${loop ? 'hero-loop' : ''}`} id={loop ? undefined : 'top'} data-stop="hero" aria-hidden={loop || undefined}>
+      {loop ? (
+        <p className="title" aria-hidden="true"><span>Neeti</span> <span>Kurulkar</span></p>
+      ) : (
+        <h1 className="title"><span>Neeti</span> <span>Kurulkar</span></h1>
+      )}
+      <a className="scroll-cue" href="#projects" tabIndex={loop ? -1 : undefined}>
+        <span>Scroll into the room</span>
+        <i aria-hidden="true" />
+      </a>
     </section>
   )
 }
@@ -116,7 +117,7 @@ function useActive(rootRef, selector, key, read, empty) {
       es.forEach((e) => { if (e.isIntersecting) set({ [key]: read(e.target) }) })
     }, { rootMargin: '-45% 0px -45% 0px' })
     items.forEach((el) => mid.observe(el))
-    const out = new IntersectionObserver(([e]) => { if (!e.isIntersecting) set({ [key]: empty }) }, { threshold: 0 })
+    const out = new IntersectionObserver(([e]) => { if (!e.isIntersecting) set({ [key]: empty, archive: -1 }) }, { threshold: 0 })
     out.observe(root)
     return () => { mid.disconnect(); out.disconnect() }
   }, [rootRef, selector, key, read, empty])
@@ -126,7 +127,10 @@ const readProject = (el) => el.dataset.project || null
 
 function Projects() {
   const ref = useRef(null)
+  const project = useStore((s) => s.project)
   useActive(ref, '[data-project], .projects-intro, .archive', 'project', readProject, null)
+  // opening a project's book puts the past-work book back
+  useEffect(() => { if (project) set({ archive: -1 }) }, [project])
   return (
     <section className="projects" id="projects" data-stop="projects" ref={ref} aria-labelledby="projects-h">
       <div className="projects-intro panel-col">
@@ -143,9 +147,9 @@ function ProjectPanel({ p }) {
   const active = useStore((s) => s.project === p.id)
   return (
     <article className={`project ${active ? 'is-active' : ''}`} data-project={p.id} aria-labelledby={`p-${p.id}`}>
-      <div className="panel-col card-dark" data-reveal>
+      <div className="panel-col label" data-reveal>
         <p className="meta">{p.year} · {p.tags.join(' · ')}</p>
-        <h3 id={`p-${p.id}`} className="project-title">
+        <h3 id={`p-${p.id}`} className="label-title">
           <button type="button" onClick={() => set({ project: p.id })}>{p.name}</button>
         </h3>
         <p>{p.blurb}</p>
@@ -158,7 +162,7 @@ function ProjectPanel({ p }) {
           ))}
         </dl>
         <div className="links">
-          <button type="button" className="glass" onClick={() => openDialog(p.id)}>Read the write-up</button>
+          <a className="btn" href={`#write-up-${p.id}`}>Read the write-up</a>
           {p.demo && <a className="link" href={p.demo.href} target="_blank" rel="noreferrer">{p.demo.label}</a>}
           {p.code && <a className="link" href={p.code} target="_blank" rel="noreferrer">Code</a>}
         </div>
@@ -172,43 +176,54 @@ function ProjectPanel({ p }) {
   )
 }
 
-/* Past work stays folded away: one button, and the list only opens when
-   asked for, so scrolling moves straight on to skills. */
+/* Past work is one book. Asked for, it comes off the shelf and opens, and
+   the visitor turns its pages one project at a time. */
 function Archive() {
-  const [open, setOpen] = useState(false)
+  const spread = useStore((s) => s.archive)
+  const open = spread >= 0
+  const item = open ? archive[spread] : null
+  useEffect(() => {
+    if (!open) return
+    const key = (e) => {
+      if (e.key === 'ArrowRight') turn(1)
+      if (e.key === 'ArrowLeft') turn(-1)
+      if (e.key === 'Escape') set({ archive: -1 })
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [open])
   return (
     <div className={`archive ${open ? 'is-open' : ''}`}>
-      <div className="frame">
-        <button type="button" className="archive-toggle" aria-expanded={open} aria-controls="archive-list" onClick={() => setOpen(!open)}>
-          <span>{open ? copy.moreClose : copy.moreOpen}</span>
-          <span className="archive-count">{archive.length} projects</span>
+      {!open ? (
+        <button type="button" className="archive-toggle" onClick={() => set({ project: null, archive: 0 })}>
+          <span>{copy.moreOpen}</span>
+          <span className="archive-count">{archive.length} projects in one book</span>
         </button>
-        <div id="archive-list" className="archive-body" hidden={!open}>
-          <h3 className="sr-only">{copy.moreHeading}</h3>
-          <ul className="archive-list">
-            {archive.map((a) => (
-              <li key={a.name}>
-                <span className="archive-year">{a.year}</span>
-                <div className="archive-main">
-                  <h4 className="archive-name">{a.name}</h4>
-                  <p>{a.note}</p>
-                </div>
-                <div className="archive-links">
-                  {a.demo && <a className="link" href={a.demo} target="_blank" rel="noreferrer">Open</a>}
-                  {a.code && <a className="link" href={a.code} target="_blank" rel="noreferrer">Code</a>}
-                </div>
-                {a.shot && (
-                  <figure className="archive-shot">
-                    <img src={a.shot.src} alt={a.shot.alt} width="1200" height="750" loading="lazy" />
-                  </figure>
-                )}
-              </li>
-            ))}
-          </ul>
+      ) : (
+        <div className="panel-col label archive-panel" aria-live="polite">
+          <p className="meta">{copy.moreHeading} · page {spread + 1} of {archive.length}</p>
+          <h3 className="label-title">{item.name}</h3>
+          <p className="meta">{item.year}</p>
+          <p>{item.note}</p>
+          <div className="links">
+            {item.demo && <a className="link" href={item.demo} target="_blank" rel="noreferrer">Open it</a>}
+            {item.code && <a className="link" href={item.code} target="_blank" rel="noreferrer">Code</a>}
+          </div>
+          <div className="pager">
+            <button type="button" className="btn btn-quiet" onClick={() => turn(-1)} disabled={spread === 0}>Previous page</button>
+            <button type="button" className="btn" onClick={() => turn(1)} disabled={spread === archive.length - 1}>Next page</button>
+            <button type="button" className="link" onClick={() => set({ archive: -1 })}>Close the book</button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
+}
+
+function turn(d) {
+  const s = get().archive
+  if (s < 0) return
+  set({ archive: Math.min(archive.length - 1, Math.max(0, s + d)) })
 }
 
 /* Skills: the list stays pinned while the section scrolls, and the scroll
@@ -237,9 +252,9 @@ function Skills() {
   }, [groups.length])
   return (
     <section className="skills" id="skills" data-stop="skills" ref={ref} aria-labelledby="skills-h">
-      <div className="skills-list card-dark">
+      <div className="skills-list label">
         <h2 id="skills-h" className="h2" data-reveal>{copy.skillsHeading}</h2>
-        <p className="note" data-reveal>{copy.skillsLine}</p>
+        <p className="meta" data-reveal>{copy.skillsLine}</p>
         <ul>
           {groups.map((g, i) => (
             <li key={g.name} className={active === i ? 'is-active' : ''}>
@@ -262,9 +277,9 @@ function Education() {
       <div className="edu-col">
         <h2 id="edu-h" className="h2" data-reveal>{copy.educationHeading}</h2>
         {education.map((e) => (
-          <article key={e.school} className="edu card-dark" data-reveal>
+          <article key={e.school} className="label" data-reveal>
             <p className="meta">{e.period}</p>
-            <h3 className="edu-school">{e.school}</h3>
+            <h3 className="label-title">{e.school}</h3>
             <p>{e.degree}{e.detail ? `, ${e.detail}` : ''}</p>
           </article>
         ))}
@@ -279,10 +294,10 @@ function Experience() {
       <div className="exp-col">
         <h2 id="exp-h" className="h2" data-reveal>{copy.experienceHeading}</h2>
         {internships.map((j) => (
-          <article key={j.company} className="job card-dark" data-reveal>
-            <h3 className="job-role">{j.role}</h3>
+          <article key={j.company} className="label" data-reveal>
+            <h3 className="label-title">{j.role}</h3>
             <p className="meta">{j.company} · {j.detail} · {j.period}</p>
-            <ul>
+            <ul className="points">
               {j.points.map((pt) => <li key={pt}>{pt}</li>)}
             </ul>
           </article>
@@ -295,7 +310,7 @@ function Experience() {
 function Achievements() {
   return (
     <section className="achievements" data-stop="awards" aria-labelledby="awards-h">
-      <div className="ach-col card-dark">
+      <div className="ach-col label">
         <h2 id="awards-h" className="h2" data-reveal>{copy.awardsHeading}</h2>
         <ul className="ach-list">
           {achievements.map((a) => (
@@ -316,8 +331,8 @@ function Achievements() {
 function Contact() {
   return (
     <section className="contact" id="contact" data-stop="window" aria-labelledby="contact-h">
-      <div className="card" data-reveal>
-        <h2 id="contact-h" className="card-title">{copy.contactHeading}</h2>
+      <div className="card label" data-reveal>
+        <h2 id="contact-h" className="label-title">{copy.contactHeading}</h2>
         <p>{copy.contactLine}</p>
         <dl className="card-rows">
           <div><dt>Email</dt><dd><a href={`mailto:${person.email}`}>{person.email}</a></dd></div>
@@ -325,78 +340,68 @@ function Contact() {
           <div><dt>LinkedIn</dt><dd><a href={person.linkedin} target="_blank" rel="noreferrer">neeti-kurulkar</a></dd></div>
           <div><dt>Studying</dt><dd>{person.where}</dd></div>
         </dl>
-        <a className="glass glass-big card-button" href={mail}>Work with me</a>
+        <div className="links">
+          <a className="btn btn-big" href={mail}>Work with me</a>
+          <a className="link" href="/about/">Everything on one page</a>
+        </div>
       </div>
     </section>
   )
 }
 
-function Footer() {
-  return (
-    <footer className="footer">
-      <div className="footer-photo">
-        <img src="/stills/desk.webp" alt="The desk in the 3D room at night: the lamp lit over open notebooks, the Manhattan skyline beyond the glass." width="1200" height="1500" loading="lazy" />
-      </div>
-      <div className="footer-menu">
-        <p className="footer-mark">Neeti Kurulkar</p>
-        <nav aria-label="Footer">
-          <a href="#projects">Projects</a>
-          <a href="#skills">Skills</a>
-          <a href="#education">Education</a>
-          <a href="#contact">Contact</a>
-          <a href={person.github} target="_blank" rel="noreferrer">GitHub</a>
-        </nav>
-        <div className="footer-blocks">
-          <p><a href={`mailto:${person.email}`}>{person.email}</a><br />{person.where}</p>
-          <p className="footer-credits">
-            The room was built and lit in Blender for this site.{' '}
-            {credits.map((c, i) => (
-              <span key={c.href}>{i ? ' ' : ''}{c.title}: <a href={c.href} target="_blank" rel="noreferrer">{c.author}</a>, {c.licence}.</span>
-            ))}
-          </p>
-        </div>
-        <p className="footer-legal">© {new Date().getFullYear()} Neeti Kurulkar</p>
-      </div>
-    </footer>
-  )
-}
-
-/* ---------------------------------------------------------------- dialog */
-
-let openDialogFn = () => {}
-function openDialog(id) { openDialogFn(id) }
+/* ---------------------------------------------------------------- write-up
+   Each write-up has its own address (#write-up-<id>), so the button leads
+   somewhere real: it can be linked to, and Back closes it. */
 
 function ProjectDialog() {
   const ref = useRef(null)
   const [id, setId] = useState(null)
   useEffect(() => {
-    openDialogFn = (pid) => {
-      setId(pid)
-      set({ project: pid })
-      ref.current?.showModal()
+    const sync = () => {
+      const m = location.hash.match(/^#write-up-(.+)$/)
+      const d = ref.current
+      if (m && projects.some((p) => p.id === m[1])) {
+        setId(m[1])
+        set({ project: m[1] })
+        if (d && !d.open) d.showModal()
+      } else if (d?.open) d.close()
     }
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
   }, [])
+  const close = () => {
+    if (location.hash.startsWith('#write-up-')) history.back()
+    else ref.current?.close()
+  }
   const p = projects.find((x) => x.id === id)
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="dlg-h" onClick={(e) => { if (e.target === ref.current) ref.current.close() }}>
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-labelledby="dlg-h"
+      onCancel={(e) => { e.preventDefault(); close() }}
+      onClick={(e) => { if (e.target === ref.current) close() }}
+    >
       {p && (
         <div className="dialog-inner">
           <div className="dialog-head">
-            <h2 id="dlg-h" className="dialog-title">{p.name}</h2>
-            <button type="button" className="link" onClick={() => ref.current.close()}>Close</button>
+            <div>
+              <p className="meta">{p.year} · {p.tags.join(' · ')}</p>
+              <h2 id="dlg-h" className="dialog-title">{p.name}</h2>
+            </div>
+            <button type="button" className="link" onClick={close}>Close</button>
           </div>
-          <table className="dialog-readings">
-            <tbody>
-              {p.readings.map((r) => (
-                <tr key={r.k}><th scope="row">{r.k}</th><td>{r.v}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <dl className="readings">
+            {p.readings.map((r) => (
+              <div key={r.k}><dt>{r.k}</dt><dd>{r.v}</dd></div>
+            ))}
+          </dl>
           <p className="dialog-blurb">{p.blurb}</p>
           <p>{p.detail}</p>
-          <p className="dialog-stack">Built with {p.stack.join(', ')}.</p>
+          <p className="meta">Built with {p.stack.join(', ')}.</p>
           <div className="links">
-            {p.demo && <a className="glass" href={p.demo.href} target="_blank" rel="noreferrer">{p.demo.label}</a>}
+            {p.demo && <a className="btn" href={p.demo.href} target="_blank" rel="noreferrer">{p.demo.label}</a>}
             {p.code && <a className="link" href={p.code} target="_blank" rel="noreferrer">Code on GitHub</a>}
           </div>
         </div>

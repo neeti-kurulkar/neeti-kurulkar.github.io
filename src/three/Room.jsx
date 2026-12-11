@@ -8,7 +8,7 @@ import { get, set, useStore } from '../store'
 import { STOPS } from './stops'
 import {
   drawLeftScreen, drawRightScreen, drawLaptopScreen, drawSpine, drawBookSpine, drawBookCover,
-  drawProjectPage, drawEndpaper, drawLeftPage, drawCertificate, drawBadge, drawTrophyPlate, toTexture, clothColours,
+  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawBadge, drawTrophyPlate, toTexture, clothColours,
 } from './textures'
 
 /* Exposure: the lightmaps were scaled x1.36 before saving (ROOM_root extras
@@ -274,6 +274,7 @@ export default function Room() {
       </Environment>
       <Screens special={special} />
       <ProjectBooks anchors={anchors} />
+      <ArchiveBook anchors={anchors} />
       <ShelfDressing anchors={anchors} />
       <Certificates special={special} />
       <Badges anchors={anchors} />
@@ -311,6 +312,8 @@ function useFontsReady() {
       document.fonts.load('800 40px "Unbounded"'),
       document.fonts.load('400 40px "Onest"'),
       document.fonts.load('500 40px "Onest"'),
+      document.fonts.load('500 40px "Newsreader"'),
+      document.fonts.load('400 40px "Newsreader"'),
     ]).catch(() => {}).finally(() => live && setOk(true))
     return () => { live = false }
   }, [])
@@ -498,6 +501,232 @@ function ProjectBooks({ anchors }) {
         )
       })}
     </>
+  )
+}
+
+/* ------------------------------------------------------------ past work
+   One larger book at the end of the project row. Opened, the visitor turns
+   its pages: a leaf curls over from the right (or back from the left) and
+   the spread underneath is the next project. */
+const ABOOK = { d: 0.225, h: 0.32, t: 0.074 }
+const FLIP = 0.8 // seconds per page
+
+function useArchivePages(fonts) {
+  const [pages, setPages] = useState(null)
+  useEffect(() => {
+    if (!fonts) return
+    let live = true
+    const load = (src) => new Promise((res) => {
+      if (!src) return res(null)
+      const im = new Image()
+      im.onload = () => res(im)
+      im.onerror = () => res(null)
+      im.src = src
+    })
+    Promise.all(archive.map((a) => load(a.shot?.src))).then((imgs) => {
+      if (!live) return
+      const opt = { flip: true, aniso: 8 }
+      setPages({
+        L: archive.map((a, i) => toTexture(drawArchiveLeft(a, i, archive.length), opt)),
+        R: archive.map((a, i) => toTexture(drawArchiveRight(a, i, imgs[i]), opt)),
+        spine: toTexture(drawArchiveSpine(), opt),
+        cover: toTexture(drawArchiveCover(), opt),
+      })
+    })
+    return () => { live = false }
+  }, [fonts])
+  return pages
+}
+
+function bendLeaf(geo, base, w, amount) {
+  const pos = geo.attributes.position
+  for (let k = 0; k < pos.count; k++) {
+    const x = base[k * 3]
+    const u = Math.min(1, Math.max(0, -x / w))
+    pos.setZ(k, base[k * 3 + 2] - Math.sin(Math.PI * u) * amount * (0.6 + 0.4 * u))
+  }
+  pos.needsUpdate = true
+  geo.computeVertexNormals()
+}
+
+function ArchiveBook({ anchors }) {
+  const fonts = useFontsReady()
+  const pages = useArchivePages(fonts)
+  const spread = useStore((st) => st.archive)
+  const [hover, setHover] = useState(false)
+  const g = useRef()
+  const cover = useRef()
+  const leaves = useRef([])
+  const flipPivot = useRef()
+  const st = useRef({ p: 0, hov: 0, shown: 0, flip: null })
+  const a = anchors.SHELF_2_start
+  const b = anchors.SHELF_2_end
+  const { d, h, t } = ABOOK
+  const home = useMemo(() => {
+    if (!a || !b) return null
+    const dir = new THREE.Vector3().subVectors(b, a).normalize()
+    const p = a.clone().addScaledVector(dir, 0.14 + projects.length * (BOOK.t + 0.012) + 0.05 + t / 2)
+    p.x = -1.962 - d / 2
+    p.y = a.y + h / 2 + 0.001
+    return p
+  }, [a, b, d, h, t])
+  const pose = useMemo(() => {
+    const cam = new THREE.Vector3(...STOPS.projects.cam)
+    const look = new THREE.Vector3(...STOPS.projects.look)
+    const P = cam.clone().lerp(look, 0.4)
+    P.y = 1.28
+    const m = new THREE.Matrix4().lookAt(P, cam, new THREE.Vector3(0, 1, 0))
+    return { P, Q: new THREE.Quaternion().setFromRotationMatrix(m) }
+  }, [])
+  const mats = useMemo(() => {
+    if (!pages) return null
+    const paperMat = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.92, side: THREE.FrontSide })
+    return {
+      cloth: new THREE.MeshStandardMaterial({ color: '#2a333e', roughness: 0.8 }),
+      spine: new THREE.MeshStandardMaterial({ map: pages.spine, roughness: 0.62 }),
+      cover: new THREE.MeshStandardMaterial({ map: pages.cover, roughness: 0.66 }),
+      end: new THREE.MeshStandardMaterial({ color: '#d4cdbb', roughness: 0.92 }),
+      edge: new THREE.MeshStandardMaterial({ color: '#e9e3d4', roughness: 0.95 }),
+      left: paperMat(pages.L[0]),
+      right: paperMat(pages.R[0]),
+      flipFront: paperMat(pages.R[0]),
+      flipBack: paperMat(pages.L[0]),
+    }
+  }, [pages])
+  // the curling leaf: two planes, back to back, bent along their width
+  const leaf = useMemo(() => {
+    const w = d - 0.012
+    const mk = () => {
+      const geo = new THREE.PlaneGeometry(w, h - 0.01, 24, 1)
+      geo.translate(-w / 2, 0, 0)
+      return { geo, base: Float32Array.from(geo.attributes.position.array) }
+    }
+    return { w, front: mk(), back: mk() }
+  }, [d, h])
+  const tmp = useMemo(() => ({
+    pulled: new THREE.Vector3(), ctrl: new THREE.Vector3(), pos: new THREE.Vector3(),
+    tilt: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.2), q: new THREE.Quaternion(), id: new THREE.Quaternion(),
+  }), [])
+
+  useFrame((state, dt) => {
+    if (!g.current || !home || !mats) return
+    const s = st.current
+    const on = spread >= 0
+    s.p = clamp01(s.p + (on ? dt : -dt * 1.25) / DURATION)
+    s.hov += ((hover && !on ? 1 : 0) - s.hov) * Math.min(1, dt * 8)
+    const p = s.p
+    const pa = phase(p, 0, 0.24)
+    tmp.pulled.copy(home)
+    tmp.pulled.x += 0.12
+    tmp.pos.copy(home).lerp(tmp.pulled, pa)
+    tmp.pos.x += 0.028 * s.hov
+    tmp.q.copy(tmp.id).slerp(tmp.tilt, pa * (1 - phase(p, 0.24, 0.5)))
+    const pb = phase(p, 0.2, 0.72)
+    if (pb > 0) {
+      tmp.ctrl.copy(tmp.pulled).lerp(pose.P, 0.5)
+      tmp.ctrl.y += 0.16
+      const u = pb
+      const v = 1 - u
+      tmp.pos.set(
+        v * v * tmp.pulled.x + 2 * v * u * tmp.ctrl.x + u * u * pose.P.x,
+        v * v * tmp.pulled.y + 2 * v * u * tmp.ctrl.y + u * u * pose.P.y,
+        v * v * tmp.pulled.z + 2 * v * u * tmp.ctrl.z + u * u * pose.P.z,
+      )
+      tmp.q.slerp(pose.Q, pb)
+    }
+    const held = phase(p, 0.85, 1)
+    tmp.pos.y += Math.sin(state.clock.elapsedTime * 1.1) * 0.004 * held
+    g.current.position.copy(tmp.pos)
+    g.current.quaternion.copy(tmp.q)
+    const pc = phase(p, 0.7, 1)
+    if (cover.current) cover.current.rotation.y = -2.78 * pc
+    if (leaves.current[0]) leaves.current[0].rotation.y = -2.7 * phase(p, 0.76, 1)
+    if (leaves.current[1]) leaves.current[1].rotation.y = -2.62 * phase(p, 0.82, 1)
+
+    // back on the shelf: reset to the first spread
+    if (p === 0 && s.shown !== 0) {
+      s.shown = 0
+      s.flip = null
+      mats.left.map = pages.L[0]
+      mats.right.map = pages.R[0]
+    }
+    // turning pages, one at a time, towards the requested spread
+    const target = on ? spread : s.shown
+    if (!s.flip && held > 0.98 && target !== s.shown) {
+      const dir = Math.sign(target - s.shown)
+      const to = s.shown + dir
+      s.flip = { dir, to, t: 0 }
+      if (dir > 0) {
+        mats.flipFront.map = pages.R[s.shown]
+        mats.flipBack.map = pages.L[to]
+        mats.right.map = pages.R[to]
+      } else {
+        mats.flipFront.map = pages.R[to]
+        mats.flipBack.map = pages.L[s.shown]
+        mats.left.map = pages.L[to]
+      }
+      mats.flipFront.needsUpdate = mats.flipBack.needsUpdate = mats.left.needsUpdate = mats.right.needsUpdate = true
+    }
+    const fp = flipPivot.current
+    if (fp) {
+      if (s.flip) {
+        s.flip.t = Math.min(1, s.flip.t + dt / FLIP)
+        const e = ease(s.flip.t)
+        const ang = s.flip.dir > 0 ? -2.6 * e : -2.6 * (1 - e)
+        fp.visible = true
+        fp.rotation.y = ang
+        const curl = Math.sin(Math.PI * s.flip.t) * 0.045
+        bendLeaf(leaf.front.geo, leaf.front.base, leaf.w, curl)
+        bendLeaf(leaf.back.geo, leaf.back.base, leaf.w, curl)
+        if (s.flip.t >= 1) {
+          if (s.flip.dir > 0) mats.left.map = pages.L[s.flip.to]
+          else mats.right.map = pages.R[s.flip.to]
+          mats.left.needsUpdate = mats.right.needsUpdate = true
+          s.shown = s.flip.to
+          s.flip = null
+          fp.visible = false
+        }
+      } else fp.visible = false
+    }
+  })
+
+  if (!mats || !home) return null
+  const hingeZ = -t / 2 + 0.0016
+  const blockFront = 0.003 - (t - 0.014) / 2
+  return (
+    <group
+      ref={(o) => { if (o && !g.current) o.position.copy(home); g.current = o }}
+      onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { setHover(false); document.body.style.cursor = '' }}
+      onClick={(e) => { e.stopPropagation(); set({ project: null, archive: get().archive >= 0 ? -1 : 0 }) }}
+    >
+      <mesh position={[-0.003, 0, 0.003]} material={[mats.edge, mats.edge, mats.edge, mats.edge, mats.edge, mats.right]}>
+        <boxGeometry args={[d - 0.008, h - 0.008, t - 0.014]} />
+      </mesh>
+      <mesh position={[0, 0, t / 2 - 0.0016]} material={mats.cloth}>
+        <boxGeometry args={[d, h, 0.0032]} />
+      </mesh>
+      <mesh position={[d / 2 - 0.0016, 0, 0]} material={[mats.spine, mats.cloth, mats.cloth, mats.cloth, mats.cloth, mats.cloth]}>
+        <boxGeometry args={[0.0032, h, t]} />
+      </mesh>
+      {[0, 1].map((k) => (
+        <group key={k} ref={(o) => { leaves.current[k] = o }} position={[d / 2 - 0.004, 0, hingeZ + 0.003 + k * 0.0016]}>
+          <mesh position={[-(d - 0.012) / 2, 0, 0]} material={[mats.edge, mats.edge, mats.edge, mats.edge, k === 1 ? mats.left : mats.edge, mats.edge]}>
+            <boxGeometry args={[d - 0.012, h - 0.01, 0.0008]} />
+          </mesh>
+        </group>
+      ))}
+      {/* the leaf being turned; front faces the reader while it lies on the right */}
+      <group ref={flipPivot} position={[d / 2 - 0.004, 0, blockFront - 0.0009]} visible={false}>
+        <mesh geometry={leaf.front.geo} material={mats.flipFront} rotation={[0, Math.PI, 0]} scale={[-1, 1, 1]} />
+        <mesh geometry={leaf.back.geo} material={mats.flipBack} position={[0, 0, 0.0004]} />
+      </group>
+      <group ref={cover} position={[d / 2, 0, hingeZ]}>
+        <mesh position={[-d / 2, 0, 0]} material={[mats.cloth, mats.cloth, mats.cloth, mats.cloth, mats.end, mats.cover]}>
+          <boxGeometry args={[d, h, 0.0032]} />
+        </mesh>
+      </group>
+    </group>
   )
 }
 
