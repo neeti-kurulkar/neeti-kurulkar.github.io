@@ -187,7 +187,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 
 /* ------------------------------------------------------------ skills */
 .skills { position: relative; min-height: 150svh; padding: 20vh var(--m) 24vh; }
-.skills-col { width: min(40vw, 560px); position: sticky; top: 16vh; display: grid; gap: 12px; align-content: start; }
+.skills-col { width: min(27vw, 380px); position: sticky; top: 16vh; display: grid; gap: 12px; align-content: start; }
 .skills-col > .meta { margin-bottom: 6px; }
 /* section lines that sit on the room itself, not on a card */
 .skills-col > .meta, .projects-intro .meta { color: var(--ink); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 18px rgba(0, 0, 0, 0.85); max-width: 46ch; }
@@ -216,7 +216,9 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 }
 .skills .label-title, .education .label-title, .experience .label-title { font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem); }
 .skills .skill-name { font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem); }
-.skills-list li button { min-height: 44px; }
+.skills-list li button { min-height: 40px; }
+.skills-list.label { padding: 14px 22px; gap: 0; }
+.skills .skill-items { font-size: var(--step-small); }
 .education .label, .experience .label, .achievements .label, .skills .label { font-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1.0625rem); }
 .ach-place { font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem) !important; }
 

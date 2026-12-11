@@ -21,8 +21,6 @@ const SPILL = 0.1 // strength of the monitors' light on the desk
    city and screens; albedo stands in for near-black base colours, which would
    otherwise take no light at all. */
 const LIFT = {
-  KEYBOARD: { spill: 1.5, warm: [0.26, 0.21, 0.15], cool: [0.05, 0.06, 0.08], albedo: { MAT_keyboard_body: [0.028, 0.028, 0.032], MAT_keycaps: [0.045, 0.045, 0.05] } },
-  MOUSE: { spill: 1.5, warm: [0.26, 0.21, 0.15], cool: [0.05, 0.06, 0.08], albedo: { MAT_keyboard_body: [0.035, 0.035, 0.04] } },
   PLANT_pothos_trailing: { warm: [0.5, 0.42, 0.3], cool: [0.16, 0.19, 0.24], albedo: { MAT_leaf_variegated: [0.17, 0.22, 0.11] } },
 }
 
@@ -106,19 +104,55 @@ void main() {
   #include <colorspace_fragment>
 }`
 
-/* Rain on the glass. Real drops at night are lenses: each shows a small,
-   flipped, blurred piece of the city behind it, with a dark rim where the
-   light bends away and a glint of the lamp. The city is a flat plate at a
-   known distance (CITY_plate), so each drop bends the view ray by its normal
-   and reads the skyline where the bent ray lands. Flat glass is left alone. */
+/* The moon: a soft-edged disc with a little limb darkening, faint grey
+   maria and a thin halo, on the square card the city export left. */
+const moonVert = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`
+
+const moonFrag = /* glsl */ `
+uniform float uK;
+varying vec2 vUv;
+float blob(vec2 p, vec2 c, float r) { return 1.0 - smoothstep(r * 0.4, r, length(p - c)); }
+void main() {
+  vec2 p = (vUv - 0.5) * 2.0;
+  float d = length(p);
+  float R = 0.62;
+  float disc = 1.0 - smoothstep(R - 0.02, R + 0.01, d);
+  float limb = mix(1.0, 0.78, pow(clamp(d / R, 0.0, 1.0), 3.0));
+  float maria = blob(p, vec2(-0.16, 0.14), 0.24) * 0.55 + blob(p, vec2(0.12, 0.2), 0.16) * 0.45
+              + blob(p, vec2(0.05, -0.16), 0.2) * 0.4 + blob(p, vec2(-0.26, -0.18), 0.12) * 0.35;
+  vec3 moon = vec3(1.0, 0.97, 0.9) * limb * (1.0 - 0.22 * maria);
+  float halo = (1.0 - disc) * exp(-max(d - R, 0.0) * 9.0) * 0.18;
+  vec3 col = moon * disc * uK + vec3(0.75, 0.8, 0.9) * halo * uK;
+  gl_FragColor = vec4(col, max(disc, halo));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
+
+/* Light rain, drawn procedurally so it can stay sparse:
+   - a scatter of small drops resting on the glass. Each is a lens: it bends
+     the view ray by its slope and shows the city (a flat plate at a known
+     distance, plus the moon) where the bent ray lands, so it holds a tiny
+     flipped piece of the skyline, with a soft dark rim;
+   - a few drops sliding down slowly, leaving a thin wet trail;
+   - rain falling outside, thin streaks lit by the city behind them.
+   Coordinates are metres along the glass (x - z wraps the side panes). */
 const glassFrag = /* glsl */ `
-uniform sampler2D uDrops;
-uniform sampler2D uStreaks;
 uniform sampler2D uCity;
 uniform float uCityK;
 uniform float uTime;
 uniform float uLamp;
 varying vec3 vW;
+
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
 
 vec2 cityUv(vec3 dir) {
   float t = (-2498.3 - cameraPosition.z) / min(dir.z, -1e-3);
@@ -126,26 +160,91 @@ vec2 cityUv(vec3 dir) {
   return vec2(mix(-0.4, 1.4, (p.x + 4726.4) / 9452.8), mix(1.9, -0.34, (p.y + 2998.72) / 5238.94));
 }
 
+vec3 cityAlong(vec3 dir) {
+  float facing = smoothstep(-0.2, -0.55, dir.z); // side panes look out at the dark
+  vec3 c = texture2D(uCity, cityUv(dir)).rgb;
+  float tm = (-2468.3 - cameraPosition.z) / min(dir.z, -1e-3);
+  float dm = length((cameraPosition + dir * tm).xy - vec2(570.2, 800.6)) / 31.8;
+  c = mix(c, vec3(1.0, 0.97, 0.9), 1.0 - smoothstep(0.92, 1.0, dm));
+  return c * uCityK * facing;
+}
+
+// one resting drop per cell, in some cells: slope in xy, coverage in z
+vec3 restingDrops(vec2 uv, float cell, float density, float seed) {
+  vec2 q = uv / cell;
+  vec2 id = floor(q);
+  vec2 f = fract(q) - 0.5;
+  float h = hash(id + seed);
+  if (h > density) return vec3(0.0);
+  float r = mix(0.1, 0.24, hash(id + seed + 3.7));
+  vec2 c = (vec2(hash(id + seed + 1.3), hash(id + seed + 2.9)) - 0.5) * (1.0 - 2.0 * r);
+  vec2 d = (f - c) * vec2(1.0, 0.85); // a touch taller than wide, as they sag
+  float l = length(d) / r;
+  if (l > 1.0) return vec3(0.0);
+  return vec3(d / r * 0.85, 1.0 - smoothstep(0.82, 1.0, l));
+}
+
+// a few drops sliding down their own columns, with a thin trail above
+vec3 slidingDrops(vec2 uv, float t) {
+  float w = 0.16;
+  float cx = floor(uv.x / w);
+  float h = hash(vec2(cx, 11.0));
+  if (h > 0.3) return vec3(0.0);
+  float speed = mix(0.035, 0.09, hash(vec2(cx, 17.0)));
+  float span = mix(1.4, 2.6, hash(vec2(cx, 23.0)));
+  float yy = (uv.y + t * speed) / span + h * 7.0;
+  float fy = fract(yy) * span; // metres above this column's drop
+  float x = uv.x - (cx + 0.5) * w + 0.006 * sin(uv.y * 9.0 + h * 40.0);
+  float r = 0.0055;
+  vec2 d = vec2(x, (fy - 0.4) * 0.8);
+  float l = length(d) / r;
+  if (l < 1.0) return vec3(d / r * 0.9, 1.0 - smoothstep(0.8, 1.0, l));
+  // the trail: wet glass a few mm wide, fading upward
+  float above = fy - 0.4;
+  if (above > 0.0 && above < 0.35) {
+    float tw = 0.0016 * (1.0 - above / 0.35);
+    float m = (1.0 - smoothstep(tw * 0.5, tw, abs(x))) * (1.0 - above / 0.35);
+    return vec3(sign(x) * 0.25 * m, 0.0, m * 0.35);
+  }
+  return vec3(0.0);
+}
+
+// rain falling outside: thin slanted streaks moving down fast
+float fallingRain(vec2 uv, float t) {
+  vec2 q = vec2((uv.x + uv.y * 0.06) * 90.0, uv.y * 2.2 + t * 9.0);
+  vec2 id = floor(q);
+  vec2 f = fract(q);
+  float h = hash(id);
+  if (h > 0.05) return 0.0;
+  float cx = 0.2 + 0.6 * hash(id + 5.1);
+  float head = hash(id + 9.3) * 0.5;
+  float along = smoothstep(head, head + 0.08, f.y) * (1.0 - smoothstep(head + 0.3, head + 0.42, f.y));
+  return along * (1.0 - smoothstep(0.0, 0.06, abs(f.x - cx)));
+}
+
 void main() {
-  vec2 p = vec2(vW.x - vW.z, vW.y) / 1.05;
-  vec2 nd = texture2D(uDrops, p).xy * 2.0 - 1.0;
-  // trails stay put; only a slow creep so they are not frozen
-  vec2 ns = texture2D(uStreaks, p * vec2(1.0, 0.55) + vec2(0.0, uTime * 0.0035)).xy * 2.0 - 1.0;
-  vec2 g = nd + ns * 0.7;
-  float s = length(g);
-  float mask = smoothstep(0.03, 0.2, s);
-  if (mask < 0.004) discard;
+  vec2 uv = vec2(vW.x - vW.z, vW.y);
   vec3 dir = normalize(vW - cameraPosition);
-  vec3 bent = normalize(dir - vec3(g * 0.2, 0.0));
-  // side panes look out at the dark, not at the city plate
-  float facing = smoothstep(-0.2, -0.55, bent.z);
-  vec3 city = texture2D(uCity, cityUv(bent)).rgb * uCityK * facing;
-  float rim = smoothstep(0.5, 0.95, s);
-  vec3 col = city * (1.0 - 0.5 * rim);
-  vec3 n = normalize(vec3(g, 0.55));
-  float glint = pow(max(dot(n, normalize(vec3(-0.45, 0.75, 0.5))), 0.0), 28.0);
-  col += vec3(1.0, 0.76, 0.5) * glint * (0.05 + 0.22 * uLamp);
-  gl_FragColor = vec4(col, mask * 0.82);
+  vec3 a = restingDrops(uv, 0.03, 0.13, 0.0);
+  vec3 b = restingDrops(uv + 0.37, 0.018, 0.08, 4.0);
+  vec3 sd = slidingDrops(uv, uTime);
+  vec3 drop = a.z > 0.0 ? a : (b.z > 0.0 ? b : sd);
+  float cover = drop.z;
+  vec3 bent = normalize(dir - vec3(drop.xy * 0.16, 0.0));
+  float rim = smoothstep(0.55, 0.95, length(drop.xy));
+  vec3 lens = cityAlong(bent) * (1.0 - 0.45 * rim);
+  vec3 n = normalize(vec3(drop.xy, 0.6));
+  lens += vec3(1.0, 0.76, 0.5) * pow(max(dot(n, normalize(vec3(-0.45, 0.75, 0.5))), 0.0), 28.0) * (0.04 + 0.18 * uLamp);
+  // falling rain shows where the city behind is bright enough to light it
+  float fall = fallingRain(uv, uTime);
+  vec3 behind = cityAlong(dir);
+  vec3 fallCol = vec3(0.75, 0.8, 0.9) * (0.12 + dot(behind, vec3(0.33)) * 0.9);
+  float aLens = cover * 0.85;
+  float aFall = fall * 0.3 * (1.0 - cover);
+  float alpha = aLens + aFall;
+  if (alpha < 0.003) discard;
+  vec3 col = (lens * aLens + fallCol * aFall) / alpha;
+  gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -202,6 +301,42 @@ function srgb(t, repeat = false) {
   return t
 }
 
+/* A mouse to match the keyboard: an egg-shaped shell, fuller at the palm and
+   lower at the front, a seam between the buttons and a scroll wheel. Its
+   lower half sits below the desk top, out of sight. */
+const MOUSE_AT = [1.02, 0.76, -1.47]
+
+function DeskMouse() {
+  const geo = useMemo(() => {
+    const g = new THREE.SphereGeometry(1, 64, 32)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      const back = (z + 1) / 2 // 0 at the front (towards the screens), 1 at the palm
+      p.setXYZ(i, x * 0.029 * (0.86 + 0.2 * back), y * 0.034 * (0.72 + 0.34 * Math.sin(back * Math.PI * 0.85)), z * 0.057)
+    }
+    g.computeVertexNormals()
+    return g
+  }, [])
+  return (
+    <group position={MOUSE_AT} rotation={[0, -0.12, 0]}>
+      <mesh geometry={geo}>
+        <meshStandardMaterial color="#26282d" roughness={0.38} metalness={0.15} />
+      </mesh>
+      {/* the seam between the two buttons */}
+      <mesh position={[0, 0.0245, -0.034]} rotation={[0.42, 0, 0]}>
+        <boxGeometry args={[0.0009, 0.002, 0.03]} />
+        <meshStandardMaterial color="#0d0e10" roughness={0.8} />
+      </mesh>
+      {/* the scroll wheel */}
+      <mesh position={[0, 0.0262, -0.03]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.0042, 0.0042, 0.0034, 24]} />
+        <meshStandardMaterial color="#4a4d53" roughness={0.6} metalness={0.3} />
+      </mesh>
+    </group>
+  )
+}
+
 function chairMaterial(part) {
   if (/metal/.test(part)) return new THREE.MeshStandardMaterial({ color: '#8d9198', metalness: 0.9, roughness: 0.32 })
   if (/mesh/.test(part)) return new THREE.MeshStandardMaterial({ color: '#3d4149', roughness: 0.82, metalness: 0.05 })
@@ -224,10 +359,7 @@ function deskWeight() {
 export default function Room() {
   const { scene } = useGLTF('/room/room.glb')
   const city = useGLTF('/room/city.glb')
-  const [lmOn, lmOff, drops, streaks] = useTexture([
-    '/room/lightmap_on.webp', '/room/lightmap_off.webp',
-    '/room/rain_drops_normal.webp', '/room/rain_streaks_normal.webp',
-  ])
+  const [lmOn, lmOff] = useTexture(['/room/lightmap_on.webp', '/room/lightmap_off.webp'])
   const anchors = useAnchors(scene)
   const { gl } = useThree()
 
@@ -242,21 +374,15 @@ export default function Room() {
   }), [lmOn, lmOff])
 
   const glass = useMemo(() => {
-    for (const t of [drops, streaks]) {
-      t.colorSpace = THREE.NoColorSpace
-      t.wrapS = t.wrapT = THREE.RepeatWrapping
-      t.flipY = false
-      t.needsUpdate = true
-    }
     return new THREE.ShaderMaterial({
-      uniforms: { uDrops: { value: drops }, uStreaks: { value: streaks }, uCity: { value: null }, uCityK: { value: 1 }, uTime: { value: 0 }, uLamp: shared.uMix },
+      uniforms: { uCity: { value: null }, uCityK: { value: 1 }, uTime: { value: 0 }, uLamp: shared.uMix },
       vertexShader: glassVert,
       fragmentShader: glassFrag,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
     })
-  }, [drops, streaks, shared])
+  }, [shared])
 
   const special = useRef({})
 
@@ -309,6 +435,18 @@ export default function Room() {
         return
       }
       // the chair moves, so its bake would be wrong: light its parts live instead
+      // the keyboard is lit live too, so its aluminium and keycaps read as such
+      if (o.parent?.name === 'KEYBOARD' || name === 'KEYBOARD') {
+        o.material = /keycaps/.test(old.name)
+          ? new THREE.MeshStandardMaterial({ color: '#1d1f23', roughness: 0.55, metalness: 0.05 })
+          : new THREE.MeshStandardMaterial({ color: '#8a8e95', roughness: 0.34, metalness: 0.75 })
+        return
+      }
+      // the exported mouse is a box; DeskMouse draws a proper one in its place
+      if (name === 'MOUSE') {
+        o.visible = false
+        return
+      }
       if (o.parent?.name === 'CHAIR' || name === 'CHAIR') {
         o.material = chairMaterial(old.name)
         return
@@ -365,6 +503,19 @@ export default function Room() {
       if (!o.isMesh) return
       const old = (o.userData.orig ||= o.material)
       const k = (old.emissiveIntensity ?? 1) * EXPOSURE * 0.62
+      // the export kept only the moon's square card: draw the disc on it
+      if (o.name === 'CITY_moon') {
+        o.material = new THREE.ShaderMaterial({
+          uniforms: { uK: { value: k } },
+          vertexShader: moonVert,
+          fragmentShader: moonFrag,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+        o.renderOrder = -1
+        return
+      }
       o.material = new THREE.MeshBasicMaterial({
         map: old.emissiveMap || null,
         color: new THREE.Color(1, 1, 1).multiplyScalar(k),
@@ -422,6 +573,7 @@ export default function Room() {
       <ArchiveBook anchors={anchors} />
       <ShelfDressing anchors={anchors} />
       <Certificates special={special} />
+      <DeskMouse />
       <Badges anchors={anchors} />
       <Trophies anchors={anchors} />
     </>
