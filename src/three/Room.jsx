@@ -15,14 +15,19 @@ import {
    lightmap_intensity = 0.7353) and the Blender renders used +1 stop. */
 const EXPOSURE = 2.0
 const LM_INTENSITY = 0.7353 * EXPOSURE
+const SPILL = 0.1 // strength of the monitors' light on the desk
 
 const vert = /* glsl */ `
 attribute vec2 uv1;
 varying vec2 vUv;
 varying vec2 vUv1;
+varying vec3 vW;
+varying vec3 vN;
 void main() {
   vUv = uv;
   vUv1 = uv1;
+  vW = (modelMatrix * vec4(position, 1.0)).xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`
 
@@ -38,13 +43,46 @@ uniform sampler2D uMap;
 #ifdef USE_ART
 uniform sampler2D uArt;
 #endif
+#ifdef USE_ALBEDO
+uniform sampler2D uAlbedo;
+#endif
+uniform vec3 uColor;
+uniform vec3 uScrP[3];
+uniform vec3 uScrN[3];
+uniform float uGlow;
 varying vec2 vUv;
 varying vec2 vUv1;
+varying vec3 vW;
+varying vec3 vN;
+
+/* The monitors are lit at night, so they spill a little cool light onto the
+   desk in front of them. The bake has none of it (the screens were dark), so
+   it is added live: each screen as a small soft light facing the room. */
+vec3 screenSpill() {
+  vec3 alb = uColor;
+#ifdef USE_ALBEDO
+  alb *= texture2D(uAlbedo, vUv).rgb;
+#endif
+  vec3 n = normalize(vN);
+  float g = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 d = uScrP[i] - vW;
+    float r2 = dot(d, d);
+    vec3 l = d * inversesqrt(r2);
+    float facing = max(dot(-l, uScrN[i]), 0.0);
+    float lambert = max(dot(n, l), 0.0);
+    float reach = 1.0 - smoothstep(0.35, 0.95, sqrt(r2)); // the desk, not the room
+    g += facing * lambert * reach / (0.03 + r2) * (i == 2 ? 0.45 : 1.0);
+  }
+  return alb * vec3(0.56, 0.68, 1.0) * g * uGlow;
+}
+
 void main() {
 #ifdef USE_CUTOUT
   if (texture2D(uMap, vUv).a < 0.5) discard;
 #endif
   vec3 c = mix(texture2D(uOff, vUv1).rgb, texture2D(uOn, vUv1).rgb, uMix) * uInt;
+  c += screenSpill();
 #ifdef USE_ART
   c = texture2D(uArt, vUv).rgb * (dot(c, vec3(0.3333)) * 1.35 + 0.015);
 #endif
@@ -161,6 +199,9 @@ export default function Room() {
     uOff: { value: srgb(lmOff) },
     uMix: { value: 1 },
     uInt: { value: LM_INTENSITY },
+    uScrP: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+    uScrN: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+    uGlow: { value: SPILL },
   }), [lmOn, lmOff])
 
   const glass = useMemo(() => {
@@ -232,7 +273,11 @@ export default function Room() {
       }
       if (!o.geometry.attributes.uv1) return
       const defines = {}
-      const uniforms = { ...shared, uOpacity: { value: 1 } }
+      const uniforms = { ...shared, uOpacity: { value: 1 }, uColor: { value: old.color ? old.color.clone() : new THREE.Color(0.5, 0.5, 0.5) } }
+      if (old.map) {
+        defines.USE_ALBEDO = ''
+        uniforms.uAlbedo = { value: old.map }
+      }
       if (old.alphaTest > 0 && old.map) {
         defines.USE_CUTOUT = ''
         uniforms.uMap = { value: old.map }
@@ -251,6 +296,15 @@ export default function Room() {
         m.depthWrite = false
       }
       o.material = m
+    })
+    // place the screen lights where the screens are, facing into the room
+    scene.updateMatrixWorld(true)
+    ;['SCREEN_left', 'SCREEN_right', 'SCREEN_laptop'].forEach((name, i) => {
+      const o = s[name]
+      if (!o) return
+      o.getWorldPosition(shared.uScrP.value[i])
+      const n = o.getWorldDirection(shared.uScrN.value[i])
+      if (n.z < 0) n.negate()
     })
     city.scene.traverse((o) => {
       if (!o.isMesh) return
