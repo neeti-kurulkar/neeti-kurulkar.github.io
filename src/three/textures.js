@@ -532,6 +532,40 @@ export function drawCertificate(ed) {
   return c
 }
 
+/* The sticky note on the left monitor, in ballpoint. The canvas is white
+   where the paper is: the room's own lighting gives it its yellow. */
+export function drawStickyNote() {
+  const [c, x] = canvas(512, 512)
+  x.fillStyle = '#fff'
+  x.fillRect(0, 0, 512, 512)
+  x.fillStyle = '#1f2d5c'
+  x.strokeStyle = '#1f2d5c'
+  x.lineCap = 'round'
+  x.save()
+  x.translate(256, 250)
+  x.rotate(-0.06)
+  x.textAlign = 'center'
+  x.font = `600 122px "Caveat", cursive`
+  x.fillText('the loss', 0, -78)
+  x.fillText('went down!', 0, 44)
+  // a wobbly underline and a small heart
+  x.lineWidth = 7
+  x.beginPath()
+  x.moveTo(-170, 78)
+  x.bezierCurveTo(-80, 92, 60, 66, 170, 84)
+  x.stroke()
+  x.translate(150, 150)
+  x.rotate(0.2)
+  x.beginPath()
+  x.moveTo(0, 22)
+  x.bezierCurveTo(-34, -2, -22, -32, 0, -14)
+  x.bezierCurveTo(22, -32, 34, -2, 0, 22)
+  x.lineWidth = 6
+  x.stroke()
+  x.restore()
+  return c
+}
+
 /* An employee ID as it would be printed: a company colour band with the
    punched slot, the name and role, an intern tag, dates and a barcode, on a
    laminated white card (CR80, portrait). */

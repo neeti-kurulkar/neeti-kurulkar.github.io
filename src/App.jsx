@@ -145,7 +145,7 @@ function Projects() {
     <section className="projects" id="projects" data-stop="projects" ref={ref} aria-labelledby="projects-h">
       <div className="projects-intro panel-col">
         <h2 id="projects-h" className="h2" data-reveal>{copy.workHeading}</h2>
-        <p className="lead" data-reveal>{copy.workLine}</p>
+        <p className="meta" data-reveal>{copy.workLine}</p>
       </div>
       {projects.map((p) => <ProjectPanel key={p.id} p={p} />)}
       <Archive />
@@ -265,9 +265,10 @@ function Skills() {
   }
   return (
     <section className="skills" id="skills" data-stop="skills" ref={ref} aria-labelledby="skills-h">
-      <div className="skills-list label">
+      <div className="skills-col">
         <h2 id="skills-h" className="h2" data-reveal>{copy.skillsHeading}</h2>
         <p className="meta" data-reveal>{copy.skillsLine}</p>
+        <div className="skills-list label">
         <ul>
           {groups.map((g, i) => (
             <li key={g.name} className={open === i ? 'is-open' : ''}>
@@ -279,6 +280,7 @@ function Skills() {
             </li>
           ))}
         </ul>
+        </div>
       </div>
     </section>
   )
@@ -323,9 +325,9 @@ function Experience() {
 function Achievements() {
   return (
     <section className="achievements" data-stop="awards" aria-labelledby="awards-h">
-      <div className="ach-col label">
+      <div className="ach-col">
         <h2 id="awards-h" className="h2" data-reveal>{copy.awardsHeading}</h2>
-        <ul className="ach-list">
+        <ul className="ach-list label">
           {achievements.map((a) => (
             <li key={a.name} data-reveal>
               <span className="ach-place">{a.place}</span>

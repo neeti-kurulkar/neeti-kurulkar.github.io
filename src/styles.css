@@ -5,7 +5,7 @@
    The palette comes from the room: night sky, window frames, moonlight. */
 :root {
   --bg: #0b0d12;
-  --card: rgba(30, 36, 41, 0.74);
+  --card: rgba(30, 36, 41, 0.58);
   --card-solid: #1e2429;
   --card-2: #262d33;
   --ink: #dddbd5;
@@ -169,7 +169,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 
 /* ------------------------------------------------------------ projects */
 .projects { position: relative; padding: 0 var(--m); }
-.projects-intro { min-height: 80svh; display: grid; gap: 18px; align-content: center; padding-top: 10vh; }
+.projects-intro { min-height: 80svh; display: grid; gap: 12px; align-content: center; padding-top: 10vh; }
 .project { min-height: 100svh; display: flex; align-items: center; padding-block: 14svh; }
 
 .archive { position: relative; min-height: 100svh; display: flex; align-items: center; }
@@ -187,8 +187,11 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 
 /* ------------------------------------------------------------ skills */
 .skills { position: relative; min-height: 150svh; padding: 20vh var(--m) 24vh; }
-.skills-list { width: min(40vw, 560px); position: sticky; top: 16vh; }
-.skills-list ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.skills-col { width: min(40vw, 560px); position: sticky; top: 16vh; display: grid; gap: 12px; align-content: start; }
+.skills-col > .meta { margin-bottom: 6px; }
+/* section lines that sit on the room itself, not on a card */
+.skills-col > .meta, .projects-intro .meta { color: var(--ink); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 18px rgba(0, 0, 0, 0.85); max-width: 46ch; }
+.skills-list ul { list-style: none; margin: 0; padding: 0; }
 .skills-list li button {
   width: 100%; display: flex; justify-content: space-between; align-items: baseline;
   min-height: 50px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
@@ -208,7 +211,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 /* ------------------------------------------------------------ the quieter sections
    Skills, education, experience and achievements carry smaller type than
    the work: a smaller heading that always fits its card, smaller titles. */
-.skills .h2, .education .h2, .experience .h2, .achievements .h2 {
+.projects-intro .h2, .skills .h2, .education .h2, .experience .h2, .achievements .h2 {
   font-size: clamp(1.375rem, 0.95rem + 1.5vw, 2.125rem); overflow-wrap: anywhere;
 }
 .skills .label-title, .education .label-title, .experience .label-title { font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem); }
@@ -222,8 +225,8 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 .edu-col, .exp-col { width: var(--col); display: grid; gap: 22px; align-content: start; }
 .experience { position: relative; min-height: 150svh; padding: 22vh var(--m) 24vh; display: flex; justify-content: flex-end; }
 .achievements { position: relative; min-height: 130svh; padding: 36vh var(--m) 26vh; }
-.ach-col { width: var(--col); max-width: 100%; gap: 18px; min-width: 0; }
-.ach-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.ach-col { width: var(--col); max-width: 100%; display: grid; gap: 22px; align-content: start; min-width: 0; }
+.ach-list { list-style: none; margin: 0; display: grid; gap: 16px; }
 .ach-list li { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 14px; align-items: baseline; }
 .ach-list li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ach-place { font-family: var(--serif); font-size: var(--step-lead); color: var(--accent); white-space: nowrap; }
@@ -264,7 +267,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 /* ------------------------------------------------------------ phone */
 @media (max-width: 1000px) {
   :root { --col: 60vw; }
-  .skills-list { width: 60vw; }
+  .skills-col { width: 60vw; }
   .nav nav { gap: 14px; }
 }
 
@@ -280,7 +283,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
   .archive { align-items: flex-end; padding-bottom: 6svh; }
   .archive-toggle { width: 100%; }
   .skills { padding-top: 50vh; }
-  .skills-list { width: 100%; top: 46svh; }
+  .skills-col { width: 100%; top: 46svh; }
   .summary-link { bottom: 84px; }
   .experience, .education { padding-top: 50vh; }
   .achievements { padding-top: 56vh; }

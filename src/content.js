@@ -170,45 +170,17 @@ export const projects = [
     stack: ['PyTorch', 'LightGBM', 'SOLWEIG', 'rasterio', 'Slurm'],
     code: 'https://github.com/pragszz/physiheat',
   },
-  {
-    id: 'sentiment',
-    name: 'Financial news sentiment reader',
-    year: '2026',
-    tags: ['Fine-tuning', 'Evaluation'],
-    readings: [
-      { k: 'fine-tuned accuracy', v: '82%' },
-      { k: 'larger untrained model', v: '66%' },
-      { k: 'predicts the stock', v: 'no' },
-      { k: 'directional vs guessing', v: '58.6% / 54.9%' },
-    ],
-    blurb:
-      'A DistilBERT fine-tuned on Financial PhraseBank that labels this week of real headlines for a ticker, with a local LLM writing up what the news says. It was my Python course capstone.',
-    detail:
-      'Training took 160 s on about 4,800 labelled sentences. On 484 it had not seen it scored 82%, against 66% for a larger untrained LLM and about 85% for a single human labeller. Then I checked whether any of it was worth anything. On 111 ticker-days for four big tech stocks, the sentiment called the direction 58.6% of the time against 54.9% for always guessing the common outcome (p = 0.10), so there is no evidence it predicts the stock. The tool reports the mood, prints its own limits, and refuses to say whether to invest. A quarter of fetched headlines were not about the company. Fine-tuning bought real accuracy and nothing useful downstream, and finding that out honestly was the project.',
-    writeup: {
-      built: [
-        "DistilBERT fine-tuned on Financial PhraseBank: about 4,800 labelled sentences, 160 s of training.",
-        "A tool that labels this week's real headlines for a ticker, with a local LLM writing up what the news says.",
-        "It reports the mood, prints its own limits, and refuses to say whether to invest.",
-      ],
-      found: [
-        "82% on 484 sentences it had not seen, against 66% for a larger untrained LLM and about 85% for a single human labeller.",
-        "On 111 ticker-days for four big tech stocks, the sentiment called the direction 58.6% of the time, against 54.9% for always guessing the common outcome (p = 0.10).",
-      ],
-      limits: [
-        "So there is no evidence it predicts the stock: fine-tuning bought real accuracy and nothing useful downstream.",
-        "A quarter of fetched headlines were not about the company.",
-      ],
-    },
-    stack: ['PyTorch', 'DistilBERT', 'Ollama', 'pandas'],
-    demo: { label: 'Watch the walkthrough', href: 'https://youtu.be/2MEHOc2EDn0' },
-    shot: { src: '/work/sentiment.webp', alt: 'A frame from the walkthrough video of the sentiment reader.' },
-    code: 'https://github.com/neeti-kurulkar/plaksha-python-mini-capstone',
-  },
 ]
 
 /* Everything else, behind "see more". */
 export const archive = [
+  {
+    name: 'Financial news sentiment reader',
+    year: '2026',
+    note: "A DistilBERT fine-tuned on Financial PhraseBank that labels a ticker's headlines for the week, with a local LLM writing up what the news says; my Python course capstone. It scored 82% on sentences it had not seen, against 66% for a larger untrained model, but called the stock's direction only 58.6% of the time against 54.9% for guessing (p = 0.10). No evidence it predicts anything, and the tool says so.",
+    shot: { src: '/work/sentiment.webp', alt: 'The sentiment reader summarising a week of headlines for a ticker.' },
+    code: 'https://github.com/neeti-kurulkar/plaksha-python-mini-capstone',
+  },
   {
     name: 'Choose Your Chaos',
     year: '2026',

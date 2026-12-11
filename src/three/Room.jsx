@@ -8,7 +8,7 @@ import { get, set, useStore } from '../store'
 import { STOPS } from './stops'
 import {
   drawLeftScreen, drawRightScreen, drawLaptopScreen, drawSpine, drawBookSpine, drawBookCover,
-  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawBadge, drawLanyard, drawTrophyPlate, toTexture, clothColours,
+  drawProjectPage, drawEndpaper, drawLeftPage, drawArchiveSpine, drawArchiveCover, drawArchiveLeft, drawArchiveRight, drawCertificate, drawStickyNote, drawBadge, drawLanyard, drawTrophyPlate, toTexture, clothColours,
 } from './textures'
 
 /* Exposure: the lightmaps were scaled x1.36 before saving (ROOM_root extras
@@ -16,6 +16,15 @@ import {
 const EXPOSURE = 2.0
 const LM_INTENSITY = 0.7353 * EXPOSURE
 const SPILL = 0.1 // strength of the monitors' light on the desk
+
+/* Objects the bake left too dark to read. warm follows the lamp, cool is the
+   city and screens; albedo stands in for near-black base colours, which would
+   otherwise take no light at all. */
+const LIFT = {
+  KEYBOARD: { spill: 1.5, warm: [0.26, 0.21, 0.15], cool: [0.05, 0.06, 0.08], albedo: { MAT_keyboard_body: [0.028, 0.028, 0.032], MAT_keycaps: [0.045, 0.045, 0.05] } },
+  MOUSE: { spill: 1.5, warm: [0.26, 0.21, 0.15], cool: [0.05, 0.06, 0.08], albedo: { MAT_keyboard_body: [0.035, 0.035, 0.04] } },
+  PLANT_pothos_trailing: { warm: [0.5, 0.42, 0.3], cool: [0.16, 0.19, 0.24], albedo: { MAT_leaf_variegated: [0.17, 0.22, 0.11] } },
+}
 
 const vert = /* glsl */ `
 attribute vec2 uv1;
@@ -40,7 +49,7 @@ uniform float uOpacity;
 #ifdef USE_CUTOUT
 uniform sampler2D uMap;
 #endif
-#ifdef USE_ART
+#if defined(USE_ART) || defined(USE_NOTE)
 uniform sampler2D uArt;
 #endif
 #ifdef USE_ALBEDO
@@ -50,6 +59,9 @@ uniform vec3 uColor;
 uniform vec3 uScrP[3];
 uniform vec3 uScrN[3];
 uniform float uGlow;
+uniform float uSpill;
+uniform vec3 uLiftWarm;
+uniform vec3 uLiftCool;
 varying vec2 vUv;
 varying vec2 vUv1;
 varying vec3 vW;
@@ -74,7 +86,7 @@ vec3 screenSpill() {
     float reach = 1.0 - smoothstep(0.35, 0.95, sqrt(r2)); // the desk, not the room
     g += facing * lambert * reach / (0.03 + r2) * (i == 2 ? 0.45 : 1.0);
   }
-  return alb * vec3(0.56, 0.68, 1.0) * g * uGlow;
+  return alb * (vec3(0.56, 0.68, 1.0) * g * uGlow * uSpill + uLiftWarm * uMix + uLiftCool);
 }
 
 void main() {
@@ -86,29 +98,54 @@ void main() {
 #ifdef USE_ART
   c = texture2D(uArt, vUv).rgb * (dot(c, vec3(0.3333)) * 1.35 + 0.015);
 #endif
+#ifdef USE_NOTE
+  c *= texture2D(uArt, vUv).rgb; // ink over the paper's own lighting
+#endif
   gl_FragColor = vec4(c, uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 
+/* Rain on the glass. Real drops at night are lenses: each shows a small,
+   flipped, blurred piece of the city behind it, with a dark rim where the
+   light bends away and a glint of the lamp. The city is a flat plate at a
+   known distance (CITY_plate), so each drop bends the view ray by its normal
+   and reads the skyline where the bent ray lands. Flat glass is left alone. */
 const glassFrag = /* glsl */ `
 uniform sampler2D uDrops;
 uniform sampler2D uStreaks;
+uniform sampler2D uCity;
+uniform float uCityK;
 uniform float uTime;
 uniform float uLamp;
 varying vec3 vW;
+
+vec2 cityUv(vec3 dir) {
+  float t = (-2498.3 - cameraPosition.z) / min(dir.z, -1e-3);
+  vec3 p = cameraPosition + dir * t;
+  return vec2(mix(-0.4, 1.4, (p.x + 4726.4) / 9452.8), mix(1.9, -0.34, (p.y + 2998.72) / 5238.94));
+}
+
 void main() {
-  vec2 p = vec2(vW.x - vW.z, vW.y) / 1.35;
-  vec3 nd = texture2D(uDrops, p).xyz * 2.0 - 1.0;
-  vec3 ns = texture2D(uStreaks, p * vec2(1.0, 0.55) + vec2(0.0, uTime * 0.035)).xyz * 2.0 - 1.0;
-  float ed = smoothstep(0.15, 0.95, length(nd.xy));
-  float es = smoothstep(0.15, 0.95, length(ns.xy));
-  vec2 g = nd.xy * ed + ns.xy * es;
-  float side = dot(normalize(g + 1e-4), normalize(vec2(-0.55, 0.85))) * 0.5 + 0.5;
-  vec3 warm = vec3(1.0, 0.72, 0.42) * (0.3 + 0.7 * uLamp);
-  vec3 cool = vec3(0.45, 0.58, 0.78);
-  vec3 col = mix(cool, warm, side) * 0.5;
-  gl_FragColor = vec4(col, ed * 0.014 + es * 0.045);
+  vec2 p = vec2(vW.x - vW.z, vW.y) / 1.05;
+  vec2 nd = texture2D(uDrops, p).xy * 2.0 - 1.0;
+  // trails stay put; only a slow creep so they are not frozen
+  vec2 ns = texture2D(uStreaks, p * vec2(1.0, 0.55) + vec2(0.0, uTime * 0.0035)).xy * 2.0 - 1.0;
+  vec2 g = nd + ns * 0.7;
+  float s = length(g);
+  float mask = smoothstep(0.03, 0.2, s);
+  if (mask < 0.004) discard;
+  vec3 dir = normalize(vW - cameraPosition);
+  vec3 bent = normalize(dir - vec3(g * 0.2, 0.0));
+  // side panes look out at the dark, not at the city plate
+  float facing = smoothstep(-0.2, -0.55, bent.z);
+  vec3 city = texture2D(uCity, cityUv(bent)).rgb * uCityK * facing;
+  float rim = smoothstep(0.5, 0.95, s);
+  vec3 col = city * (1.0 - 0.5 * rim);
+  vec3 n = normalize(vec3(g, 0.55));
+  float glint = pow(max(dot(n, normalize(vec3(-0.45, 0.75, 0.5))), 0.0), 28.0);
+  col += vec3(1.0, 0.76, 0.5) * glint * (0.05 + 0.22 * uLamp);
+  gl_FragColor = vec4(col, mask * 0.82);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -212,7 +249,7 @@ export default function Room() {
       t.needsUpdate = true
     }
     return new THREE.ShaderMaterial({
-      uniforms: { uDrops: { value: drops }, uStreaks: { value: streaks }, uTime: { value: 0 }, uLamp: shared.uMix },
+      uniforms: { uDrops: { value: drops }, uStreaks: { value: streaks }, uCity: { value: null }, uCityK: { value: 1 }, uTime: { value: 0 }, uLamp: shared.uMix },
       vertexShader: glassVert,
       fragmentShader: glassFrag,
       transparent: true,
@@ -262,6 +299,11 @@ export default function Room() {
         return
       }
       // the hooks are polished brass, lit live so they read against the dark panel
+      // only the top two hooks carry lanyards
+      if (name === 'HOOK_3' || name === 'HOOK_4') {
+        o.visible = false
+        return
+      }
       if (/^HOOK_\d$/.test(name)) {
         o.material = new THREE.MeshStandardMaterial({ color: '#8a7246', metalness: 0.85, roughness: 0.42 })
         return
@@ -273,7 +315,15 @@ export default function Room() {
       }
       if (!o.geometry.attributes.uv1) return
       const defines = {}
-      const uniforms = { ...shared, uOpacity: { value: 1 }, uColor: { value: old.color ? old.color.clone() : new THREE.Color(0.5, 0.5, 0.5) } }
+      const lift = LIFT[name] || LIFT[o.parent?.name]
+      const uniforms = {
+        ...shared,
+        uOpacity: { value: 1 },
+        uColor: { value: lift?.albedo?.[old.name] ? new THREE.Color(...lift.albedo[old.name]) : old.color ? old.color.clone() : new THREE.Color(0.5, 0.5, 0.5) },
+        uSpill: { value: lift?.spill ?? 1 },
+        uLiftWarm: { value: new THREE.Vector3(...(lift?.warm ?? [0, 0, 0])) },
+        uLiftCool: { value: new THREE.Vector3(...(lift?.cool ?? [0, 0, 0])) },
+      }
       if (old.map) {
         defines.USE_ALBEDO = ''
         uniforms.uAlbedo = { value: old.map }
@@ -281,6 +331,11 @@ export default function Room() {
       if (old.alphaTest > 0 && old.map) {
         defines.USE_CUTOUT = ''
         uniforms.uMap = { value: old.map }
+      }
+      if (name === 'STICKY_note') {
+        defines.USE_NOTE = ''
+        uniforms.uArt = { value: null }
+        s[name] = uniforms.uArt
       }
       if (/^FRAME_edu_\d_art$/.test(name)) {
         defines.USE_ART = ''
@@ -317,6 +372,11 @@ export default function Room() {
       })
       if (o.material.map) srgb(o.material.map)
       o.renderOrder = -1
+      // the drops on the glass refract this plate
+      if (o.name === 'CITY_plate') {
+        glass.uniforms.uCity.value = o.material.map
+        glass.uniforms.uCityK.value = k
+      }
     })
   }, [scene, city, glass, shared, gl, lmOn, lmOff])
 
@@ -401,6 +461,7 @@ function useFontsReady() {
       document.fonts.load('500 40px "Onest"'),
       document.fonts.load('500 40px "Newsreader"'),
       document.fonts.load('400 40px "Newsreader"'),
+      document.fonts.load('600 40px "Caveat"'),
     ]).catch(() => {}).finally(() => live && setOk(true))
     return () => { live = false }
   }, [])
@@ -859,13 +920,17 @@ function ShelfDressing({ anchors }) {
 
 function Certificates({ special }) {
   const fonts = useFontsReady()
-  const art = useMemo(() => (fonts ? education.slice(0, 2).map((ed) => toTexture(drawCertificate(ed))) : []), [fonts])
-  useEffect(() => () => art.forEach((t) => t.dispose()), [art])
+  // the two certificates, and the sticky note on the left monitor
+  const art = useMemo(() => (fonts ? [
+    ...education.slice(0, 2).map((ed, i) => [`FRAME_edu_${i + 1}_art`, toTexture(drawCertificate(ed))]),
+    ['STICKY_note', toTexture(drawStickyNote())],
+  ] : []), [fonts])
+  useEffect(() => () => art.forEach(([, t]) => t.dispose()), [art])
   useFrame(() => {
-    art.forEach((t, i) => {
-      const u = special.current[`FRAME_edu_${i + 1}_art`]
+    for (const [name, t] of art) {
+      const u = special.current[name]
       if (u && u.value !== t) u.value = t
-    })
+    }
   })
   return null
 }
