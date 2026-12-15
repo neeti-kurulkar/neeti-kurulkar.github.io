@@ -470,7 +470,7 @@ function deskWeight() {
 export default function Room() {
   const { scene } = useGLTF('/room/room.glb')
   const city = useGLTF('/room/city.glb')
-  const [lmOn, lmOff] = useTexture(['/room/lightmap_on.webp', '/room/lightmap_off.webp'])
+  const [lmOn, lmOff] = useTexture(LIGHTMAPS)
   const anchors = useAnchors(scene)
   const { gl } = useThree()
 
@@ -1364,5 +1364,10 @@ function Trophies({ anchors }) {
   ))
 }
 
+// The room is Draco-compressed; its decoder is served from this site, not a CDN.
+useGLTF.setDecoderPath('/draco/')
+// Start every download at once rather than one after another.
 useGLTF.preload('/room/room.glb')
 useGLTF.preload('/room/city.glb')
+const LIGHTMAPS = ['/room/lightmap_on.webp', '/room/lightmap_off.webp']
+useTexture.preload(LIGHTMAPS) // same key as the useTexture call below

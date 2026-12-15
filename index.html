@@ -18,6 +18,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Onest:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Caveat:wght@600&display=swap" rel="stylesheet" />
     <link rel="preload" as="image" href="/stills/hero.webp" />
+    <!-- the room's downloads start with the page, not after the 3D code loads -->
+    <link rel="preload" as="fetch" href="/room/room.glb" crossorigin />
+    <link rel="preload" as="fetch" href="/room/city.glb" crossorigin />
+    <link rel="preload" as="image" href="/room/lightmap_on.webp" crossorigin />
+    <link rel="preload" as="image" href="/room/lightmap_off.webp" crossorigin />
+    <link rel="preload" as="fetch" href="/draco/draco_wasm_wrapper.js" crossorigin />
+    <link rel="preload" as="fetch" href="/draco/draco_decoder.wasm" crossorigin />
   </head>
   <body>
     <div id="root"></div>

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { EffectComposer, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing'
@@ -131,6 +131,33 @@ function Rig() {
   return null
 }
 
+/* Compile every shader before the first frame, in parallel where the
+   browser supports it, instead of one by one as each object first draws
+   (which froze the page for seconds). The frame loop waits meanwhile. */
+function Warmup() {
+  const { gl, scene, camera } = useThree()
+  const setFrameloop = useThree((s) => s.setFrameloop)
+  useLayoutEffect(() => {
+    let live = true
+    setFrameloop('never')
+    // the effects pipeline draws the scene into an offscreen half-float
+    // buffer, and shaders are built per target, so compile for one of those
+    const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
+    const before = gl.getRenderTarget()
+    gl.setRenderTarget(target)
+    const compiled = gl.compileAsync(scene, camera) // creates the programs synchronously, then waits
+    gl.setRenderTarget(before)
+    compiled
+      .catch(() => {})
+      .finally(() => {
+        target.dispose()
+        if (live) setFrameloop('always')
+      })
+    return () => { live = false; setFrameloop('always') }
+  }, [gl, scene, camera, setFrameloop])
+  return null
+}
+
 function Ready() {
   const n = useRef(0)
   useFrame(() => {
@@ -156,6 +183,7 @@ export default function Stage() {
         <Suspense fallback={null}>
           <Room />
           <Rig />
+          <Warmup />
           <Ready />
         </Suspense>
         <EffectComposer multisampling={mobile ? 0 : 4} enableNormalPass={false}>
