@@ -134,6 +134,37 @@ export const projects = [
     code: 'https://github.com/neeti-kurulkar/bot-injection-eval',
   },
   {
+    id: 'finsql',
+    name: 'Text-to-SQL financial analytics',
+    year: '2026',
+    tags: ['Agents', 'Text-to-SQL'],
+    readings: [
+      { k: 'LangGraph agents, question to chart', v: '6' },
+      { k: 'few-shot examples per question, base + organisation', v: '3 + 2' },
+      { k: 'data isolation, on every query', v: 'Per org' },
+    ],
+    blurb:
+      'A multi-tenant platform where business users ask financial questions in plain English and get back the SQL, the result, a written insight and a chart. Built as a B.E. final-year project.',
+    detail:
+      'A six-agent LangGraph pipeline reads the question, picks the tables and joins, writes the SQL with few-shot examples retrieved from ChromaDB, validates it and retries if needed, runs it on PostgreSQL, then writes the insight and picks the chart. Every query is filtered to the signed-in user\'s organisation.',
+    writeup: {
+      built: [
+        'A multi-tenant platform where business users ask financial questions in plain English and get back the generated SQL, the result table, a written insight and a chart.',
+        'A six-agent LangGraph pipeline: understanding, schema navigation, SQL generation, validation with retry, insights and visualisation.',
+        'Few-shot retrieval from ChromaDB with local sentence-transformer embeddings: 3 base and 2 organisation-specific examples per question.',
+        'FastAPI and PostgreSQL behind JWT sign-in, with every query filtered to the user\'s organisation; a React and TypeScript front end with a KPI dashboard and automated insights.',
+      ],
+      limits: [
+        'Isolation is enforced in the application layer, by a filter added to every query, not by database row-level security.',
+        'It runs on sample financial data for demo organisations, and needs an OpenAI API key.',
+      ],
+    },
+    stack: ['LangGraph', 'FastAPI', 'PostgreSQL', 'ChromaDB', 'React', 'TypeScript'],
+    demo: { label: 'Open FinQ', href: 'https://finq.web.app/' },
+    shot: { src: '/work/finq.webp', alt: 'The FinQ landing page: ask questions, get insights, skip the SQL.' },
+    code: 'https://github.com/neeti-kurulkar/be-project-text-to-sql',
+  },
+  {
     id: 'physiheat',
     name: 'PhysiHeat: street heat-stress emulator',
     year: '2026',
@@ -188,14 +219,6 @@ export const archive = [
     demo: 'https://neeti-kurulkar.github.io/choose-your-chaos/',
     shot: { src: '/work/chaos.webp', alt: 'The Choose Your Chaos start screen with its comic-panel scenarios.' },
     code: 'https://github.com/neeti-kurulkar/choose-your-chaos',
-  },
-  {
-    name: 'Text-to-SQL financial analytics',
-    year: '2026',
-    note: 'A multi-tenant platform where business users ask financial questions in plain English. A six-agent LangGraph pipeline picks the tables, writes and checks the SQL with ChromaDB few-shot examples, then adds insights and a chart. FastAPI, React and PostgreSQL, with data isolated per organisation.',
-    demo: 'https://finq.web.app/',
-    shot: { src: '/work/finq.webp', alt: 'The FinQ landing page: ask questions, get insights, skip the SQL.' },
-    code: 'https://github.com/neeti-kurulkar/be-project-text-to-sql',
   },
   {
     name: 'RegTech compliance copilot',
