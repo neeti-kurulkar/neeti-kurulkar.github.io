@@ -266,6 +266,7 @@ main a, main button, main p, main h1, main h2, main h3, main h4, main li, main d
 .writeup { display: grid; gap: 26px; }
 .writeup-h { font-family: var(--serif); font-weight: 500; font-size: 1.25rem; margin-bottom: 10px; color: var(--ink); }
 .writeup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.writeup section > p { max-width: 64ch; margin: 0; }
 .writeup li { position: relative; padding-left: 22px; max-width: 64ch; }
 .writeup li::before { content: ''; position: absolute; left: 2px; top: 0.62em; width: 7px; height: 7px; background: var(--accent); }
 .writeup section:last-child li::before { background: var(--muted); }

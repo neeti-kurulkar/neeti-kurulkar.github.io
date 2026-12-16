@@ -149,6 +149,8 @@ export const projects = [
     detail:
       'A full accounting model behind plain-English questions, for two companies with different charts of accounts, answered by a six-agent LangGraph pipeline with accounting rules built in and a graph of the books holding 67 finance examples.',
     writeup: {
+      what:
+        "A web app for finance teams who need answers from their company's books but don't write SQL. You ask a question in plain English, such as \"Which expense categories are growing faster than revenue?\" or \"How has our working capital moved this year?\" FinQ works out which statements and accounts the question is about, writes SQL against that company's own chart of accounts, checks it and runs it, then returns the numbers with the query shown, a short written analysis and a chart. Follow-up questions carry on in the same conversation.",
       built: [
         'A full accounting model behind the questions: a general ledger posting to a chart of accounts, with P&L, balance sheet, cash-flow and changes-in-equity structures.',
         'Two companies with different charts of accounts (57,909 ledger entries, 2018–2020, 7 countries); the agents read each company\'s own account names.',
